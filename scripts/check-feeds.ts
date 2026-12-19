@@ -8,15 +8,13 @@
  * 각 피드에 대해: HTTP 상태, 인코딩, 기사 수, 최신 기사 시각,
  * 제목/링크/요약/날짜 필드가 채워진 비율을 보여줍니다. DB 저장은 하지 않습니다.
  */
-import Parser from "rss-parser";
-import { FEEDS, FEED_USER_AGENT, type FeedConfig } from "../src/config/feeds";
+import type Parser from "rss-parser";
+import { FEEDS, type FeedConfig } from "../src/config/feeds";
+import { describeError, fetchXml, parseXml } from "../src/lib/rss";
 
 const args = process.argv.slice(2);
 const includeAll = args.includes("--all");
 const verbose = args.includes("--verbose");
-const TIMEOUT_MS = 15_000;
-
-const parser = new Parser();
 
 type Result = {
   feed: FeedConfig;
@@ -32,22 +30,6 @@ type Result = {
   ms: number;
 };
 
-/** 응답을 받아 XML 선언/헤더의 인코딩(UTF-8, EUC-KR 등)에 맞게 디코딩 */
-async function fetchXml(url: string): Promise<{ status: number; xml: string; encoding: string }> {
-  const res = await fetch(url, {
-    headers: { "User-Agent": FEED_USER_AGENT, Accept: "application/rss+xml, application/xml, text/xml" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  const buf = Buffer.from(await res.arrayBuffer());
-  const head = buf.subarray(0, 200).toString("latin1");
-  const encoding =
-    head.match(/encoding=["']([\w-]+)["']/i)?.[1] ??
-    res.headers.get("content-type")?.match(/charset=([\w-]+)/i)?.[1] ??
-    "utf-8";
-  const xml = new TextDecoder(encoding.toLowerCase()).decode(buf);
-  return { status: res.status, xml, encoding };
-}
-
 const pct = (n: number, total: number) => (total === 0 ? 0 : Math.round((n / total) * 100));
 
 async function checkFeed(feed: FeedConfig): Promise<Result> {
@@ -60,7 +42,7 @@ async function checkFeed(feed: FeedConfig): Promise<Result> {
     if (!xml.trimStart().startsWith("<?xml") && !xml.includes("<rss")) {
       return { feed, ok: false, status, error: "XML이 아닌 응답 (봇 차단 페이지일 수 있음)", ms: Date.now() - start };
     }
-    const parsed = await parser.parseString(xml);
+    const parsed = await parseXml(xml);
     const items = parsed.items ?? [];
     const dates = items.map((i) => (i.isoDate ? new Date(i.isoDate) : null)).filter((d): d is Date => !!d);
     const latest = dates.length ? new Date(Math.max(...dates.map((d) => d.getTime()))) : undefined;
@@ -90,8 +72,7 @@ async function checkFeed(feed: FeedConfig): Promise<Result> {
       ms: Date.now() - start,
     };
   } catch (e) {
-    const cause = e instanceof Error && e.cause instanceof Error ? ` (${e.cause.message})` : "";
-    const msg = e instanceof Error ? (e.name === "TimeoutError" ? `시간 초과 (${TIMEOUT_MS / 1000}s)` : e.message + cause) : String(e);
+    const msg = describeError(e);
     return { feed, ok: false, error: msg, ms: Date.now() - start };
   }
 }

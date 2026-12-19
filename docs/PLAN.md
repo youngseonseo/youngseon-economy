@@ -30,16 +30,23 @@
 - `scripts/check-feeds.ts`: 피드별 HTTP 상태, 인코딩, 기사 수, 최신 시각, 필드 채움률, 피드 간 중복 수
 - 확인: `npm run check:feeds` / `-- --verbose` / `-- --all`
 
-### 2) 수집 + DB
-- Drizzle 스키마 `articles`: id, link(UNIQUE, 중복 제거 키), title, rss_summary, source, feed_id, published_at, fetched_at, section(null), ai_summary(null), processed_at(null)
-- `scripts/collect.ts`: 활성 피드 수집 → link 기준 `INSERT ... ON CONFLICT DO NOTHING`
-- `src/lib/scheduler.ts`: node-cron `0 * * * *` → 수집 → AI 처리 → 브리핑 (Next.js `instrumentation.ts`에서 시작)
-- 확인: `npm run collect` 두 번 실행 → 두 번째는 "신규 0건", `npm run db:studio`로 테이블 확인
+### 2) 수집 + DB ✅
+- `src/db/schema.ts`: `articles` (link UNIQUE = 중복 제거 키, AI 결과 칼럼은 null로 대기), `fetch_runs` (수집 기록)
+- `src/lib/collect.ts`: 활성 피드 동시 요청 → link 기준 `ON CONFLICT DO NOTHING` 저장, 피드 하나 실패해도 계속
+- `src/lib/scheduler.ts` + `src/instrumentation.ts`: 서버 시작 시 node-cron `0 * * * *`(KST) 등록, 마지막 수집이 55분 넘었으면 즉시 1회 실행
+- DB 파일 `data/news.db`는 첫 실행 때 자동 생성·마이그레이션 (git 제외)
+- 확인:
+  - `npm run collect` 두 번 → 두 번째는 "신규 0건"
+  - `npm run db:stats` → 건수, 피드별 분포, 수집 기록, 최신 기사
+  - `npm run dev` → 터미널에 `[scheduler] 등록됨 ... 다음 실행: ...` 로그
+  - `npm run db:studio` → 브라우저에서 테이블 직접 보기
+- 스키마를 바꾸면 `npm run db:generate`로 마이그레이션 파일 생성
 
 ### 3) AI 처리 (분류 + 요약)
 - `processed_at IS NULL`인 기사만 20건씩 배치로 Claude 호출 → 이미 처리한 기사는 재호출 안 함
 - 입력: 제목 + RSS 요약 / 출력: 구조화 출력(JSON 스키마)으로 `[{id, section, summary}]`
 - 섹션: 경제·증권·부동산·금융·오피니언·기업·테크 중 하나 (스키마 enum으로 강제)
+- 매일경제 헤드라인 피드엔 사회·연예 기사도 섞여 있음 → `제외` 값을 추가해 경제와 무관한 기사는 화면에서 숨김
 - 확인: `npm run process -- --limit 20` → 처리 건수·토큰 사용량 출력, 재실행 시 "처리할 기사 없음"
 
 ### 4) 브리핑
