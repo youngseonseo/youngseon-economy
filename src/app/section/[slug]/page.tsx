@@ -19,7 +19,7 @@ export function generateStaticParams() {
 export async function generateMetadata(props: PageProps<"/section/[slug]">): Promise<Metadata> {
   const { slug } = await props.params;
   const section = sectionFromSlug(slug);
-  return { title: section ? `${section} | 영선 경제` : "영선 경제" };
+  return { title: section ? `${section} | 영선경제` : "영선경제" };
 }
 
 async function SectionList({ section }: { section: Section }) {

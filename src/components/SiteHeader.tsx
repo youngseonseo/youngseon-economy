@@ -20,8 +20,9 @@ export function SiteHeader({ active }: { active?: Section }) {
     <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/90 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
       <div className="mx-auto max-w-3xl px-4">
         <div className="flex items-baseline justify-between pt-4 pb-2">
-          <Link href="/" className="text-lg font-bold tracking-tight">
-            영선 경제
+          <Link href="/" aria-label="영선경제 홈" className="flex items-baseline gap-1 leading-none">
+            <span className="font-logo text-[26px] tracking-tight">영선경제</span>
+            <span aria-hidden className="inline-block size-2 rounded-full bg-[#E24B4A]" />
           </Link>
           <p className="text-xs text-zinc-500">
             <Suspense fallback={<span>&nbsp;</span>}>
