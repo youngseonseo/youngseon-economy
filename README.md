@@ -1,36 +1,32 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 영선 경제
 
-## Getting Started
+국내 경제 뉴스 RSS를 1시간마다 모아 섹션별(경제·증권·부동산·금융·오피니언·기업·테크)로 보여주는 개인용 웹앱입니다.
+RSS의 제목·요약·링크만 사용하고 기사 본문은 가져오지 않습니다. 기본 기능은 API 키나 비용 없이 동작합니다.
 
-First, run the development server:
+## 실행
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+http://localhost:3000 을 열면 됩니다. 서버가 켜져 있는 동안 매시 정각에 자동 수집합니다.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 명령어
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| 명령 | 하는 일 |
+|---|---|
+| `npm run dev` | 웹 서버 + 1시간 자동 수집 |
+| `npm run collect` | 지금 바로 한 번 수집 |
+| `npm run db:stats` | 저장된 기사 수, 섹션·피드별 분포, 최근 수집 기록 |
+| `npm run check:feeds` | RSS 피드가 정상인지 검사 (`-- --all`, `-- --verbose`) |
+| `npm run reclassify` | 분류 규칙을 바꾼 뒤 저장된 기사 재분류 |
+| `npm run db:studio` | 브라우저에서 DB 테이블 보기 |
 
-## Learn More
+## 언론사 추가
 
-To learn more about Next.js, take a look at the following resources:
+[`src/config/feeds.ts`](src/config/feeds.ts)의 `FEEDS`에 한 줄 추가하고 `enabled: true`로 두면 됩니다. 피드 전체가 한 섹션이면 `section`을 지정하세요.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## AI 요약 (선택, 기본 꺼짐)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`.env`에 `AI_ENABLED=1`과 Claude API 자격 증명을 넣으면 수집 후 Claude가 섹션 분류와 2~3줄 요약을 합니다 (유료). 자세한 내용은 [docs/PLAN.md](docs/PLAN.md).

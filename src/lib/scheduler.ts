@@ -14,7 +14,7 @@ const globalForCron = globalThis as unknown as { __newsCron?: ScheduledTask; __n
 
 /**
  * 1시간마다 도는 전체 파이프라인.
- * 수집 → AI 분류·요약. 4단계(브리핑)가 여기 이어서 붙음.
+ * 수집(+ 규칙 기반 섹션 분류). AI_ENABLED=1 이면 이어서 AI 분류·요약.
  */
 export async function runPipeline(trigger: CollectTrigger) {
   if (globalForCron.__newsRunning) {
@@ -30,6 +30,7 @@ export async function runPipeline(trigger: CollectTrigger) {
         (failed.length ? `, 실패 피드 ${failed.map((f) => f.feedId).join(", ")}` : ""),
     );
 
+    if (process.env.AI_ENABLED !== "1") return;
     try {
       const ai = await processPending();
       console.log(

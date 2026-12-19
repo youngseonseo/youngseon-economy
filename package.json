@@ -12,7 +12,8 @@
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
     "db:stats": "tsx scripts/db-stats.ts",
-    "process": "tsx scripts/process.ts"
+    "process": "tsx scripts/process.ts",
+    "reclassify": "tsx scripts/reclassify.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
@@ -23,6 +24,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "rss-parser": "^3.13.0",
+    "server-only": "^0.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

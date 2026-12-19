@@ -1,5 +1,6 @@
 import { FEEDS, type FeedConfig } from "../config/feeds";
 import { getDb, schema } from "../db";
+import { classifyArticle } from "./classify";
 import { describeError, fetchFeedItems, type RssItem } from "./rss";
 
 export type CollectTrigger = "cron" | "manual" | "startup";
@@ -34,6 +35,7 @@ function saveItems(feed: FeedConfig, items: RssItem[]): number {
     feedId: feed.id,
     rssCategory: i.category,
     publishedAt: i.publishedAt,
+    section: classifyArticle(feed, i.link, i.title),
   }));
   // 한 피드 안에서 같은 링크가 두 번 나와도 안전하도록 트랜잭션 + DO NOTHING
   return db.transaction((tx) => {

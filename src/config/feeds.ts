@@ -5,6 +5,29 @@
  * 규칙: RSS의 제목/요약/링크만 사용하고, 기사 본문은 크롤링하지 않습니다.
  */
 
+/** 섹션 탭 순서 (분류와 화면에서 공통 사용) */
+export const SECTIONS = ["경제", "증권", "부동산", "금융", "오피니언", "기업", "테크"] as const;
+export type Section = (typeof SECTIONS)[number];
+
+/** 섹션 페이지 주소 (/section/stock 등) */
+export const SECTION_SLUGS: Record<Section, string> = {
+  경제: "economy",
+  증권: "stock",
+  부동산: "realestate",
+  금융: "finance",
+  오피니언: "opinion",
+  기업: "business",
+  테크: "tech",
+};
+
+/**
+ * 분류 값 = 7개 섹션 + "제외".
+ * "제외"는 경제와 무관한 기사(사회 사건, 연예, 스포츠 등)로, 화면에 보이지 않음.
+ */
+export const EXCLUDED_SECTION = "제외" as const;
+export const AI_SECTIONS = [...SECTIONS, EXCLUDED_SECTION] as const;
+export type AiSection = (typeof AI_SECTIONS)[number];
+
 export type FeedConfig = {
   /** 고유 ID (DB 저장용, 바꾸지 마세요) */
   id: string;
@@ -14,37 +37,36 @@ export type FeedConfig = {
   label: string;
   url: string;
   enabled: boolean;
+  /**
+   * 기사 주소로 섹션을 알 수 없을 때 쓸 기본 섹션 (예: 증권 피드 → 증권).
+   * 없으면 "제외". 주소 규칙은 src/lib/classify.ts
+   */
+  section?: AiSection;
 };
 
+/**
+ * 매일경제 RSS 목록: https://www.mk.co.kr/rss
+ * (금융·오피니언·IT 전용 피드는 없음 → 전체뉴스 피드의 기사 주소로 분류)
+ */
 export const FEEDS: FeedConfig[] = [
   // ── 매일경제 (1차 대상) ─────────────────────────────
   { id: "mk-headline", source: "매일경제", label: "헤드라인", url: "https://www.mk.co.kr/rss/30000001/", enabled: true },
   { id: "mk-40300001", source: "매일경제", label: "전체 최신", url: "https://www.mk.co.kr/rss/40300001/", enabled: true },
-  { id: "mk-50200011", source: "매일경제", label: "증권", url: "https://www.mk.co.kr/rss/50200011/", enabled: true },
-  { id: "mk-50300009", source: "매일경제", label: "부동산", url: "https://www.mk.co.kr/rss/50300009/", enabled: true },
+  { id: "mk-50200011", source: "매일경제", label: "증권", url: "https://www.mk.co.kr/rss/50200011/", enabled: true, section: "증권" },
+  { id: "mk-50300009", source: "매일경제", label: "부동산", url: "https://www.mk.co.kr/rss/50300009/", enabled: true, section: "부동산" },
+  { id: "mk-30100041", source: "매일경제", label: "경제", url: "https://www.mk.co.kr/rss/30100041/", enabled: true, section: "경제" },
+  { id: "mk-50100032", source: "매일경제", label: "기업·경영", url: "https://www.mk.co.kr/rss/50100032/", enabled: true, section: "기업" },
 
   // ── 세계파이낸스 (다음 차례) ─────────────────────────
-  { id: "segyefn-finance", source: "세계파이낸스", label: "금융", url: "https://www.segyefn.com/views/rss/finance.xml", enabled: false },
-  { id: "segyefn-industry", source: "세계파이낸스", label: "산업", url: "https://www.segyefn.com/views/rss/industry.xml", enabled: false },
-  { id: "segyefn-property", source: "세계파이낸스", label: "부동산", url: "https://www.segyefn.com/views/rss/property.xml", enabled: false },
-  { id: "segyefn-stock", source: "세계파이낸스", label: "증권", url: "https://www.segyefn.com/views/rss/stock.xml", enabled: false },
-  { id: "segyefn-opinion", source: "세계파이낸스", label: "오피니언", url: "https://www.segyefn.com/views/rss/opinion.xml", enabled: false },
+  { id: "segyefn-finance", source: "세계파이낸스", label: "금융", url: "https://www.segyefn.com/views/rss/finance.xml", enabled: false, section: "금융" },
+  { id: "segyefn-industry", source: "세계파이낸스", label: "산업", url: "https://www.segyefn.com/views/rss/industry.xml", enabled: false, section: "기업" },
+  { id: "segyefn-property", source: "세계파이낸스", label: "부동산", url: "https://www.segyefn.com/views/rss/property.xml", enabled: false, section: "부동산" },
+  { id: "segyefn-stock", source: "세계파이낸스", label: "증권", url: "https://www.segyefn.com/views/rss/stock.xml", enabled: false, section: "증권" },
+  { id: "segyefn-opinion", source: "세계파이낸스", label: "오피니언", url: "https://www.segyefn.com/views/rss/opinion.xml", enabled: false, section: "오피니언" },
 
   // ── 세계일보 ───────────────────────────────────────
-  { id: "segye-economy", source: "세계일보", label: "경제", url: "https://www.segye.com/Articles/RSSList/segye_economy.xml", enabled: false },
+  { id: "segye-economy", source: "세계일보", label: "경제", url: "https://www.segye.com/Articles/RSSList/segye_economy.xml", enabled: false, section: "경제" },
 ];
 
 /** 피드 요청 시 보내는 User-Agent. 기본 curl/node UA는 일부 언론사(매일경제)에서 403 차단됨. */
 export const FEED_USER_AGENT = "youngseon-economy-rss/0.1 (personal news reader)";
-
-/** 섹션 탭 순서 (3단계 AI 분류와 5단계 화면에서 공통 사용) */
-export const SECTIONS = ["경제", "증권", "부동산", "금융", "오피니언", "기업", "테크"] as const;
-export type Section = (typeof SECTIONS)[number];
-
-/**
- * AI 분류에 쓰는 값 = 7개 섹션 + "제외".
- * "제외"는 경제와 무관한 기사(사회 사건, 연예, 스포츠 등)로, 화면에 보이지 않음.
- */
-export const EXCLUDED_SECTION = "제외" as const;
-export const AI_SECTIONS = [...SECTIONS, EXCLUDED_SECTION] as const;
-export type AiSection = (typeof AI_SECTIONS)[number];
