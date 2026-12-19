@@ -61,7 +61,7 @@ export async function fetchFeedItems(url: string): Promise<RssItem[]> {
     .map((i) => ({
       title: i.title!.trim(),
       link: normalizeLink(i.link!),
-      summary: (i.contentSnippet ?? i.content ?? "").trim(),
+      summary: (i.contentSnippet ?? i.content ?? "").replace(/\s+/g, " ").trim(),
       category: i.categories?.[0]?.toString().trim() || null,
       publishedAt: i.isoDate ? new Date(i.isoDate) : null,
     }));
