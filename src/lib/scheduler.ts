@@ -1,6 +1,7 @@
 import cron, { type ScheduledTask } from "node-cron";
 import { desc } from "drizzle-orm";
 import { getDb, schema } from "../db";
+import { AiAuthError, processPending } from "./ai";
 import { collectAll, type CollectTrigger } from "./collect";
 
 /** 매시 정각 (한국 시간) */
@@ -13,7 +14,7 @@ const globalForCron = globalThis as unknown as { __newsCron?: ScheduledTask; __n
 
 /**
  * 1시간마다 도는 전체 파이프라인.
- * 지금은 수집만. 3단계(AI 처리)와 4단계(브리핑)가 여기 이어서 붙음.
+ * 수집 → AI 분류·요약. 4단계(브리핑)가 여기 이어서 붙음.
  */
 export async function runPipeline(trigger: CollectTrigger) {
   if (globalForCron.__newsRunning) {
@@ -28,6 +29,17 @@ export async function runPipeline(trigger: CollectTrigger) {
       `[scheduler] ${trigger} 수집 완료: 받은 ${s.itemsSeen}건, 신규 ${s.itemsNew}건` +
         (failed.length ? `, 실패 피드 ${failed.map((f) => f.feedId).join(", ")}` : ""),
     );
+
+    try {
+      const ai = await processPending();
+      console.log(
+        `[scheduler] AI 처리: ${ai.processed}건 (제외 ${ai.excluded}, 실패 ${ai.failed}), 토큰 입력 ${ai.inputTokens} / 출력 ${ai.outputTokens}`,
+      );
+    } catch (e) {
+      // 자격 증명이 없으면 수집만 하고 AI 처리는 다음에
+      if (e instanceof AiAuthError) console.warn(`[scheduler] AI 처리 건너뜀: ${e.message}`);
+      else console.error("[scheduler] AI 처리 실패", e);
+    }
   } catch (e) {
     console.error("[scheduler] 파이프라인 실패", e);
   } finally {

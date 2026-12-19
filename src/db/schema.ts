@@ -26,6 +26,8 @@ export const articles = sqliteTable(
     aiSummary: text("ai_summary"),
     /** null 이면 아직 AI 처리 안 됨 → 이 값으로 재호출 방지 */
     processedAt: integer("processed_at", { mode: "timestamp_ms" }),
+    /** AI 처리 시도 횟수. 응답에서 계속 빠지는 기사가 무한 재시도되지 않도록 */
+    aiAttempts: integer("ai_attempts").notNull().default(0),
   },
   (t) => [
     index("articles_published_idx").on(t.publishedAt),

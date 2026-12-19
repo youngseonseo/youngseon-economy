@@ -40,3 +40,11 @@ export const FEED_USER_AGENT = "youngseon-economy-rss/0.1 (personal news reader)
 /** 섹션 탭 순서 (3단계 AI 분류와 5단계 화면에서 공통 사용) */
 export const SECTIONS = ["경제", "증권", "부동산", "금융", "오피니언", "기업", "테크"] as const;
 export type Section = (typeof SECTIONS)[number];
+
+/**
+ * AI 분류에 쓰는 값 = 7개 섹션 + "제외".
+ * "제외"는 경제와 무관한 기사(사회 사건, 연예, 스포츠 등)로, 화면에 보이지 않음.
+ */
+export const EXCLUDED_SECTION = "제외" as const;
+export const AI_SECTIONS = [...SECTIONS, EXCLUDED_SECTION] as const;
+export type AiSection = (typeof AI_SECTIONS)[number];
