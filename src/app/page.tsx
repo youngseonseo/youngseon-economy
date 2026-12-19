@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArticleCard } from "@/components/ArticleCard";
 import { ListSkeleton } from "@/components/ListSkeleton";
+import { MyWidget } from "@/components/my/MyWidget";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SECTION_SLUGS } from "@/config/feeds";
 import { getRecent, getSectionPreviews } from "@/lib/queries";
@@ -59,6 +60,19 @@ export default function Home() {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16">
+        <section aria-labelledby="my-widget" className="pt-6">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 id="my-widget" className="text-sm font-bold">
+              MY 관심 단지
+            </h2>
+            <Link href="/my" className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
+              그래프 보기 →
+            </Link>
+          </div>
+          <Suspense fallback={<div className="h-20 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900" />}>
+            <MyWidget />
+          </Suspense>
+        </section>
         <section className="pt-6 pb-8">
           <h1 className="text-xl font-bold">주요 뉴스</h1>
           <p className="mt-1 text-sm text-zinc-500">최근 {RECENT_HOURS}시간 동안 들어온 경제 기사</p>

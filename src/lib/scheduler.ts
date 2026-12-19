@@ -3,6 +3,7 @@ import { desc } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { AiAuthError, processPending } from "./ai";
 import { collectAll, type CollectTrigger } from "./collect";
+import { syncMyRegions } from "./trades";
 
 /** 매시 정각 (한국 시간) */
 export const SCHEDULE = "0 * * * *";
@@ -10,7 +11,26 @@ const TIMEZONE = "Asia/Seoul";
 /** 서버를 켰을 때 마지막 수집이 이보다 오래됐으면 바로 한 번 수집 */
 const STARTUP_STALE_MS = 55 * 60_000;
 
-const globalForCron = globalThis as unknown as { __newsCron?: ScheduledTask; __newsRunning?: boolean };
+/** MY 관심 단지 실거래가: 매일 아침 6시 30분 (한국 시간) */
+export const TRADES_SCHEDULE = "30 6 * * *";
+
+const globalForCron = globalThis as unknown as {
+  __newsCron?: ScheduledTask;
+  __tradesCron?: ScheduledTask;
+  __newsRunning?: boolean;
+};
+
+/** 관심 단지가 있는 지역의 실거래가 갱신 (인증키 없으면 건너뜀) */
+export async function runTradesSync() {
+  if (!process.env.DATA_GO_KR_SERVICE_KEY?.trim()) return;
+  try {
+    for (const r of await syncMyRegions()) {
+      console.log(`[scheduler] 실거래가 ${r.lawdCd}: ${r.months}개월, ${r.trades}건${r.error ? `, 오류: ${r.error}` : ""}`);
+    }
+  } catch (e) {
+    console.error("[scheduler] 실거래가 갱신 실패", e);
+  }
+}
 
 /**
  * 1시간마다 도는 전체 파이프라인.
@@ -67,6 +87,12 @@ export function startScheduler() {
     noOverlap: true,
   });
   console.log(`[scheduler] 등록됨 (${SCHEDULE}, ${TIMEZONE}). 다음 실행: ${globalForCron.__newsCron.getNextRun()?.toLocaleString("ko-KR", { timeZone: TIMEZONE })}`);
+
+  globalForCron.__tradesCron ??= cron.schedule(TRADES_SCHEDULE, runTradesSync, {
+    name: "trades-sync",
+    timezone: TIMEZONE,
+    noOverlap: true,
+  });
 
   const last = lastRunAt();
   if (!last || Date.now() - last.getTime() > STARTUP_STALE_MS) {

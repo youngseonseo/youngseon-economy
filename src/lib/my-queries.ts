@@ -1,0 +1,53 @@
+import "server-only";
+import { asc } from "drizzle-orm";
+import { connection } from "next/server";
+import { getDb, schema } from "../db";
+import { areaKey } from "./price";
+import { complexTrades, HISTORY_MONTHS, isSyncing, monthsLoaded } from "./trades";
+
+export const hasServiceKey = () => Boolean(process.env.DATA_GO_KR_SERVICE_KEY?.trim());
+
+export type TradePoint = { dealDate: string; price: number; area: number; floor: number | null; cancelled: boolean };
+
+export type MyComplexView = {
+  id: number;
+  aptName: string;
+  umdName: string;
+  regionName: string;
+  lawdCd: string;
+  listingUrl: string | null;
+  trades: TradePoint[];
+  /** 거래 많은 순 전용면적 묶음 */
+  areas: { key: number; count: number }[];
+  monthsLoaded: number;
+  historyMonths: number;
+  syncing: boolean;
+};
+
+export async function getMyComplexes(): Promise<MyComplexView[]> {
+  await connection();
+  const rows = getDb().select().from(schema.myComplexes).orderBy(asc(schema.myComplexes.createdAt)).all();
+  return rows.map((c) => {
+    const trades = complexTrades(c);
+    const counts = new Map<number, number>();
+    for (const t of trades) if (!t.cancelled) counts.set(areaKey(t.area), (counts.get(areaKey(t.area)) ?? 0) + 1);
+    return {
+      id: c.id,
+      aptName: c.aptName,
+      umdName: c.umdName,
+      regionName: c.regionName,
+      lawdCd: c.lawdCd,
+      listingUrl: c.listingUrl,
+      trades,
+      areas: [...counts].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count),
+      monthsLoaded: monthsLoaded(c.lawdCd),
+      historyMonths: HISTORY_MONTHS,
+      syncing: isSyncing(c.lawdCd),
+    };
+  });
+}
+
+export async function getKeyStatus() {
+  await connection();
+  return hasServiceKey();
+}

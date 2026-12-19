@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /** 수집한 기사. link 가 중복 제거 키 (같은 기사가 여러 피드에 있어도 1건) */
 export const articles = sqliteTable(
@@ -53,3 +53,70 @@ export const fetchRuns = sqliteTable("fetch_runs", {
 
 export type Article = typeof articles.$inferSelect;
 export type NewArticle = typeof articles.$inferInsert;
+
+// ── MY: 관심 아파트 단지 + 실거래가 ─────────────────────────────
+
+/**
+ * 국토부 아파트 매매 실거래가 (시군구 단위로 통째로 저장 → 단지 검색에도 사용).
+ * 가격 단위: 만원
+ */
+export const aptTrades = sqliteTable(
+  "apt_trades",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    /** 시군구 코드 (법정동코드 앞 5자리) */
+    lawdCd: text("lawd_cd").notNull(),
+    /** 단지 일련번호 (API 제공 시). 없으면 이름+법정동+지번으로 구분 */
+    aptSeq: text("apt_seq"),
+    aptName: text("apt_name").notNull(),
+    umdName: text("umd_name").notNull().default(""),
+    jibun: text("jibun").notNull().default(""),
+    buildYear: integer("build_year"),
+    /** 전용면적 (㎡) */
+    area: real("area").notNull(),
+    floor: integer("floor"),
+    /** 계약일 YYYY-MM-DD */
+    dealDate: text("deal_date").notNull(),
+    price: integer("price").notNull(),
+    /** 해제(취소)된 거래 */
+    cancelled: integer("cancelled", { mode: "boolean" }).notNull().default(false),
+    /** 중복 방지 키 (같은 거래를 여러 번 받아도 1건) */
+    dedupeKey: text("dedupe_key").notNull().unique(),
+  },
+  (t) => [
+    index("apt_trades_complex_idx").on(t.lawdCd, t.aptName, t.dealDate),
+    index("apt_trades_seq_idx").on(t.aptSeq, t.dealDate),
+  ],
+);
+
+/** 어떤 지역의 어떤 달을 언제 받아왔는지 (이미 받은 과거 달은 다시 호출 안 함) */
+export const tradeMonths = sqliteTable(
+  "trade_months",
+  {
+    lawdCd: text("lawd_cd").notNull(),
+    /** 계약년월 YYYYMM */
+    dealYmd: text("deal_ymd").notNull(),
+    fetchedAt: integer("fetched_at", { mode: "timestamp_ms" }).notNull(),
+    count: integer("count").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.lawdCd, t.dealYmd] })],
+);
+
+/** 내 관심 단지 */
+export const myComplexes = sqliteTable("my_complexes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  lawdCd: text("lawd_cd").notNull(),
+  regionName: text("region_name").notNull(),
+  aptSeq: text("apt_seq"),
+  aptName: text("apt_name").notNull(),
+  umdName: text("umd_name").notNull().default(""),
+  jibun: text("jibun").notNull().default(""),
+  /** 매물 확인용 링크 (네이버 부동산 단지 페이지 등). 없으면 네이버 검색으로 연결 */
+  listingUrl: text("listing_url"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .default(sql`(unixepoch() * 1000)`),
+});
+
+export type AptTrade = typeof aptTrades.$inferSelect;
+export type MyComplex = typeof myComplexes.$inferSelect;

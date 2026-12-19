@@ -1,0 +1,64 @@
+/**
+ * 국토부 아파트 실거래가 받아오기 (MY 탭용)
+ *
+ *   npm run trades -- --raw 11680 202411   # API 원문 응답 확인 (인증키·필드 확인용, DB 저장 안 함)
+ *   npm run trades -- 11680 --months 12    # 강남구 최근 12개월만 받아 저장
+ *   npm run trades -- 11680                # 강남구 10년치 (이미 받은 달은 건너뜀)
+ *   npm run trades                         # MY에 등록한 단지의 지역 전부 갱신
+ *   npm run trades -- --search 11680 래미안 # 받아 둔 데이터에서 단지 검색
+ *
+ * 인증키: .env 의 DATA_GO_KR_SERVICE_KEY
+ */
+import { fetchRaw, MolitError } from "../src/lib/molit";
+import { regionName } from "../src/config/regions";
+import { HISTORY_MONTHS, monthsLoaded, searchComplexes, syncMyRegions, syncRegion } from "../src/lib/trades";
+
+try {
+  process.loadEnvFile(".env");
+} catch {
+  // .env 없음 → 아래에서 인증키 없다는 안내가 나옴
+}
+
+const args = process.argv.slice(2);
+const flag = (name: string) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+
+async function main() {
+  if (args.includes("--raw")) {
+    const [code, ym] = args.filter((a) => /^\d+$/.test(a));
+    if (!code || !ym) throw new Error("사용법: npm run trades -- --raw <시군구코드 5자리> <YYYYMM>");
+    const xml = await fetchRaw(code, ym);
+    console.log(xml.length > 4000 ? `${xml.slice(0, 4000)}\n... (총 ${xml.length}자)` : xml);
+    return;
+  }
+
+  if (args.includes("--search")) {
+    const code = flag("--search")!;
+    const q = args.slice(args.indexOf("--search") + 2).join(" ");
+    console.table(searchComplexes(code, q));
+    return;
+  }
+
+  const code = args.find((a) => /^\d{5}$/.test(a));
+  if (code) {
+    const months = Number(flag("--months") ?? HISTORY_MONTHS);
+    console.log(`${regionName(code)} (${code}) 최근 ${months}개월 받는 중...`);
+    const r = await syncRegion(code, months, (done, total) => process.stdout.write(`\r  ${done}/${total}개월`));
+    console.log(`\n받은 달 ${r.months}개, 거래 ${r.trades}건. 저장된 달 합계 ${monthsLoaded(code)}개`);
+    if (r.error) throw new Error(r.error);
+    return;
+  }
+
+  const results = await syncMyRegions();
+  if (!results.length) console.log("MY에 등록한 단지가 없습니다. 지역 코드를 지정해 주세요 (예: npm run trades -- 11680)");
+  for (const r of results) {
+    console.log(`${regionName(r.lawdCd)}: 받은 달 ${r.months}개, 거래 ${r.trades}건${r.error ? `, 오류: ${r.error}` : ""}`);
+  }
+}
+
+main().catch((e) => {
+  console.error(e instanceof MolitError || e instanceof Error ? `오류: ${e.message}` : e);
+  process.exit(1);
+});

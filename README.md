@@ -22,6 +22,17 @@ http://localhost:3000 을 열면 됩니다. 서버가 켜져 있는 동안 매�
 | `npm run check:feeds` | RSS 피드가 정상인지 검사 (`-- --all`, `-- --verbose`) |
 | `npm run reclassify` | 분류 규칙을 바꾼 뒤 저장된 기사 재분류 |
 | `npm run db:studio` | 브라우저에서 DB 테이블 보기 |
+| `npm run trades -- --raw 11680 202411` | 실거래가 API 원문 응답 확인 (인증키 확인용) |
+| `npm run trades -- 11680` | 한 지역(시군구 코드) 10년치 실거래가 받기 |
+| `npm run trades` | MY 단지가 있는 지역 전부 갱신 |
+
+## MY 관심 단지 (아파트 실거래가)
+
+- 데이터: 국토교통부 [아파트 매매 실거래가 상세 자료](https://www.data.go.kr/data/15126468/openapi.do) (공공데이터포털, 무료)
+- 준비: data.go.kr에서 위 API를 활용신청한 뒤, 발급받은 "일반 인증키(Decoding)"를 `.env`에 `DATA_GO_KR_SERVICE_KEY=...`로 넣고 서버 재시작
+- 사용: MY 탭에서 지역과 단지 이름을 검색해 추가하면 10년치를 받아 그래프로 보여 줌. 매일 아침 6시 30분에 최근 3개월치를 다시 받음
+- 매물: 공식 API가 없어 직접 가져오지 않음. 단지 카드의 "현재 매물 보기"는 네이버 검색으로 연결되고, 설정에서 네이버 부동산 단지 주소를 넣으면 그 페이지로 연결됨
+- 지역 목록은 [`src/config/regions.ts`](src/config/regions.ts). 목록에 없는 지역은 화면에서 시군구 코드 5자리를 직접 입력
 
 ## 언론사 추가
 

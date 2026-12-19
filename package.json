@@ -13,7 +13,8 @@
     "db:studio": "drizzle-kit studio",
     "db:stats": "tsx scripts/db-stats.ts",
     "process": "tsx scripts/process.ts",
-    "reclassify": "tsx scripts/reclassify.ts"
+    "reclassify": "tsx scripts/reclassify.ts",
+    "trades": "tsx scripts/trades.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

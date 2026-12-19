@@ -10,9 +10,10 @@ async function LastUpdated() {
 }
 
 /** 상단 제목 + 섹션 탭. active가 없으면 "주요 뉴스" 탭이 선택됨 */
-export function SiteHeader({ active }: { active?: Section }) {
+export function SiteHeader({ active }: { active?: Section | "MY" }) {
   const tabs: { label: string; href: string; on: boolean }[] = [
     { label: "주요 뉴스", href: "/", on: !active },
+    { label: "MY", href: "/my", on: active === "MY" },
     ...SECTIONS.map((s) => ({ label: s, href: `/section/${SECTION_SLUGS[s]}`, on: s === active })),
   ];
 
