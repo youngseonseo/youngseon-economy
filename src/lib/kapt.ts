@@ -86,13 +86,43 @@ export function matchComplex(list: KaptComplex[], aptName: string, umdName: stri
   return partial.length === 1 ? partial[0] : null;
 }
 
-/** 단지 기본 정보에서 세대수 */
-export async function fetchHouseholds(kaptCode: string): Promise<number | null> {
+export type KaptBasis = { kaptCode: string; kaptName: string; address: string; households: number | null };
+
+/** 단지 기본 정보 (주소·세대수) */
+export async function fetchBasis(kaptCode: string): Promise<KaptBasis | null> {
   const data = await call(BASIS_URL, { kaptCode });
   const [it] = items(data);
   if (!it) return null;
-  const n = parseInt(str(it, "kaptdaCnt", "hoCnt", "kaptDaCnt").replace(/,/g, ""), 10);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  const n = parseInt(str(it, "kaptdaCnt", "hoCnt").replace(/,/g, ""), 10);
+  return {
+    kaptCode,
+    kaptName: str(it, "kaptName"),
+    address: str(it, "kaptAddr"),
+    households: Number.isFinite(n) && n > 0 ? n : null,
+  };
+}
+
+/** 주소에 "동 지번"이 들어 있는지 (1276 이 12760 에 걸리지 않게 경계 확인) */
+export function addressHasJibun(address: string, umdName: string, jibun: string): boolean {
+  if (!jibun || !umdName) return false;
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`${esc(umdName)}\\s+${esc(jibun)}(?!\\d)(?!-\\d)`).test(address);
+}
+
+/** 이름이 달라 못 찾았을 때: 같은 동 단지들의 주소(지번)를 하나씩 확인. 최대 maxCalls 번 호출 */
+export async function findByJibun(
+  list: KaptComplex[],
+  umdName: string,
+  jibun: string,
+  maxCalls = 40,
+): Promise<KaptBasis | null> {
+  if (!jibun) return null;
+  const inDong = list.filter((c) => c.address.includes(umdName)).slice(0, maxCalls);
+  for (const c of inDong) {
+    const b = await fetchBasis(c.kaptCode);
+    if (b && addressHasJibun(b.address, umdName, jibun)) return b;
+  }
+  return null;
 }
 
 /** 원문 확인용 */

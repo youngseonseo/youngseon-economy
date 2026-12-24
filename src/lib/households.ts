@@ -1,6 +1,6 @@
 import { and, eq, isNull, or, ne } from "drizzle-orm";
 import { getDb, schema } from "../db";
-import { fetchHouseholds, listSigunguComplexes, matchComplex, type KaptComplex } from "./kapt";
+import { fetchBasis, findByJibun, listSigunguComplexes, matchComplex, type KaptBasis, type KaptComplex } from "./kapt";
 import { MolitError } from "./molit";
 
 export type HouseholdsResult = { id: number; aptName: string; households?: number; note: string };
@@ -27,21 +27,31 @@ export async function fillMissingHouseholds(onlyId?: number): Promise<Households
   const results: HouseholdsResult[] = [];
   for (const c of rows) {
     try {
-      let kaptCode = c.kaptCode;
-      if (!kaptCode) {
+      let basis: KaptBasis | null = c.kaptCode ? await fetchBasis(c.kaptCode) : null;
+      let how = "K-apt";
+      if (!basis) {
         if (!lists.has(c.lawdCd)) lists.set(c.lawdCd, await listSigunguComplexes(c.lawdCd));
-        kaptCode = matchComplex(lists.get(c.lawdCd)!, c.aptName, c.umdName)?.kaptCode ?? null;
+        const list = lists.get(c.lawdCd)!;
+        const byName = matchComplex(list, c.aptName, c.umdName);
+        if (byName) {
+          basis = await fetchBasis(byName.kaptCode);
+          how = "K-apt 이름 일치";
+        } else {
+          // 실거래 단지명과 K-apt 단지명이 다른 경우가 많아서 (예: 삼부컨비니언 = 길음삼부) 지번으로 확인
+          basis = await findByJibun(list, c.umdName, c.jibun);
+          how = basis ? `K-apt 지번 일치 (${basis.kaptName})` : how;
+        }
       }
-      if (!kaptCode) {
-        results.push({ id: c.id, aptName: c.aptName, note: "K-apt에서 같은 이름의 단지를 찾지 못함 (직접 입력 필요)" });
+      if (!basis) {
+        results.push({ id: c.id, aptName: c.aptName, note: "K-apt에서 단지를 찾지 못함 (직접 입력 필요)" });
         continue;
       }
-      const households = await fetchHouseholds(kaptCode);
+      const households = basis.households;
       db.update(t)
-        .set({ kaptCode, households, householdsSource: households ? "api" : null })
+        .set({ kaptCode: basis.kaptCode, households, householdsSource: households ? "api" : null })
         .where(eq(t.id, c.id))
         .run();
-      results.push({ id: c.id, aptName: c.aptName, households: households ?? undefined, note: households ? "K-apt" : "세대수 없음" });
+      results.push({ id: c.id, aptName: c.aptName, households: households ?? undefined, note: households ? how : "세대수 없음" });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       results.push({ id: c.id, aptName: c.aptName, note: msg });
