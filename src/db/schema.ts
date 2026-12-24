@@ -147,3 +147,36 @@ export const districtChanges = sqliteTable("district_changes", {
   dealsRecent: integer("deals_recent").notNull().default(0),
   computedAt: integer("computed_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+/**
+ * 시군구 전체 통계 (환금성의 "구 평균" 비교 기준). MY 단지가 있는 지역만, 하루 1번 갱신.
+ * 세대수 합계는 K-apt 단지별 세대수를 더한 값 (K-apt 미가입 소규모 단지는 빠짐)
+ */
+export const regionStats = sqliteTable("region_stats", {
+  lawdCd: text("lawd_cd").primaryKey(),
+  households: integer("households"),
+  complexes: integer("complexes"),
+  householdsFetchedAt: integer("households_fetched_at", { mode: "timestamp_ms" }),
+  /** 하락장 분기 목록 JSON (예: ["2022-3","2022-4"]) */
+  downturnQuarters: text("downturn_quarters").notNull().default("[]"),
+  /** 하락장 고점 대비 최대 낙폭 (%) */
+  downturnDepth: real("downturn_depth"),
+  /** 분기별 지수를 계산한 분기 수 */
+  quartersCovered: integer("quarters_covered").notNull().default(0),
+  computedAt: integer("computed_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+/** K-apt 단지별 세대수 캐시 (구 세대수 합계용, 조금씩 이어 받음) */
+export const kaptComplexes = sqliteTable(
+  "kapt_complexes",
+  {
+    kaptCode: text("kapt_code").primaryKey(),
+    lawdCd: text("lawd_cd").notNull(),
+    kaptName: text("kapt_name").notNull(),
+    households: integer("households"),
+    /** 기본 정보를 받아 온 시각 (null = 아직 안 받음) */
+    fetchedAt: integer("fetched_at", { mode: "timestamp_ms" }),
+    listedAt: integer("listed_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [index("kapt_complexes_lawd_idx").on(t.lawdCd)],
+);

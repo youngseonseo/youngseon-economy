@@ -5,6 +5,7 @@ import { AiAuthError, processPending } from "./ai";
 import { collectAll, type CollectTrigger } from "./collect";
 import { syncSeoulDistricts } from "./district";
 import { fillMissingHouseholds } from "./households";
+import { updateRegionStats } from "./region-stats";
 import { syncMyRegions } from "./trades";
 
 /** 매시 정각 (한국 시간) */
@@ -33,6 +34,18 @@ export async function runTradesSync() {
     }
     for (const r of await syncMyRegions()) {
       console.log(`[scheduler] 실거래가 ${r.lawdCd}: ${r.months}개월, ${r.trades}건${r.error ? `, 오류: ${r.error}` : ""}`);
+    }
+    // 환금성의 "구 평균" 기준값 (MY 단지가 있는 지역만)
+    const codes = new Set(getDb().select({ c: schema.myComplexes.lawdCd }).from(schema.myComplexes).all().map((r) => r.c));
+    for (const code of codes) {
+      try {
+        const s = await updateRegionStats(code);
+        console.log(
+          `[scheduler] 구 통계 ${code}: 세대수 ${s.progress.fetched}/${s.progress.listed}개 단지 받음, 하락장 분기 ${JSON.parse(s.downturnQuarters).length}개`,
+        );
+      } catch (e) {
+        console.warn(`[scheduler] 구 통계 ${code} 실패, 다음 갱신 때 다시:`, e instanceof Error ? e.message : e);
+      }
     }
     const seoul = await syncSeoulDistricts();
     const failed = seoul.filter((r) => r.error);

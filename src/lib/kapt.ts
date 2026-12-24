@@ -14,7 +14,24 @@ const TIMEOUT_MS = 20_000;
 
 type Json = Record<string, unknown>;
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** 게이트웨이 일시 오류(HTTP 에러 04 등)는 잠깐 쉬었다가 최대 3번 다시 시도 */
 async function call(url: string, params: Record<string, string>): Promise<Json> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await callOnce(url, params);
+    } catch (e) {
+      if (e instanceof MolitError && !e.fatal && attempt < 3) {
+        await sleep(2000 * attempt);
+        continue;
+      }
+      throw e;
+    }
+  }
+}
+
+async function callOnce(url: string, params: Record<string, string>): Promise<Json> {
   const res = await fetch(`${url}?${new URLSearchParams({ serviceKey: getServiceKey(), ...params })}`, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -23,11 +40,21 @@ async function call(url: string, params: Record<string, string>): Promise<Json> 
     throw new MolitError("이 인증키로 K-apt 단지 API를 쓸 수 없습니다 (공공데이터포털에서 활용신청 필요).", true);
   }
   if (/LIMITED_NUMBER_OF_SERVICE_REQUESTS/.test(text)) throw new MolitError("K-apt API 일일 호출 한도 초과", true);
+  let data: Json;
   try {
-    return JSON.parse(text) as Json;
+    data = JSON.parse(text) as Json;
   } catch {
     throw new MolitError(`K-apt API 응답을 읽지 못했습니다 (HTTP ${res.status}): ${text.slice(0, 200)}`);
   }
+  // 게이트웨이 오류는 HTTP 200 + OpenAPI_ServiceResponse 로 옴 (예: 04 HTTP 에러)
+  const gw = (data.OpenAPI_ServiceResponse as Json | undefined)?.cmmMsgHeader as Json | undefined;
+  if (gw) throw new MolitError(`K-apt API 오류 ${String(gw.returnReasonCode ?? "")}: ${String(gw.returnAuthMsg ?? gw.errMsg ?? "")}`);
+  const header = ((data.response as Json | undefined)?.header ?? {}) as Json;
+  if (header.resultCode && !["00", "000"].includes(String(header.resultCode))) {
+    if (String(header.resultCode) === "03") return { response: { body: { items: [] } } };
+    throw new MolitError(`K-apt API 오류 ${String(header.resultCode)}: ${String(header.resultMsg ?? "")}`);
+  }
+  return data;
 }
 
 /** 응답 모양이 버전마다 조금씩 달라서 body.items / items.item / 단건 객체를 모두 배열로 */

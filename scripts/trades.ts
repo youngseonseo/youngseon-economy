@@ -11,6 +11,7 @@
  *   npm run trades -- --households         # MY 단지 중 세대수 빈 곳을 K-apt에서 채움
  *   npm run trades -- --seoul              # 서울 25개 구 최근 16개월 받고 구별 변동률 계산
  *   npm run trades -- --seoul-compute      # 받아 둔 데이터로 구별 변동률만 다시 계산
+ *   npm run trades -- --region-stats       # MY 지역의 구 세대수 합계·하락장 구간 갱신 + 환금성 출력
  *
  * DB에 쓰는 명령은 dev 서버를 끄고 실행하는 것이 안전 (실행 후 화면이 안 바뀌면 서버 재시작)
  *
@@ -20,6 +21,10 @@ import { fetchRaw, MolitError } from "../src/lib/molit";
 import { regionName } from "../src/config/regions";
 import { computeDistrictChanges, syncSeoulDistricts } from "../src/lib/district";
 import { fillMissingHouseholds } from "../src/lib/households";
+import { computeLiquidity, kstToday } from "../src/lib/liquidity";
+import { regionBasis, updateRegionStats } from "../src/lib/region-stats";
+import { complexTrades } from "../src/lib/trades";
+import { getDb, schema } from "../src/db";
 import { rawBasis, rawList } from "../src/lib/kapt";
 import { HISTORY_MONTHS, monthsLoaded, searchComplexes, syncMyRegions, syncRegion } from "../src/lib/trades";
 
@@ -67,6 +72,29 @@ async function main() {
         "최근 거래": r.dealsRecent,
       })),
     );
+    return;
+  }
+
+  if (args.includes("--region-stats")) {
+    const mine = getDb().select().from(schema.myComplexes).all();
+    const today = kstToday();
+    for (const code of new Set(mine.map((c) => c.lawdCd))) {
+      console.log(`\n# ${regionName(code)} (${code}) 구 세대수 합계 받는 중... (구당 1~2분)`);
+      const s = await updateRegionStats(code);
+      console.log(
+        `K-apt 세대수 ${s.progress.fetched}/${s.progress.listed}개 단지 받음 → 구 합계 ${s.households ? `${s.households.toLocaleString("ko-KR")}세대 (${s.complexes}개 단지)` : "아직 (90% 이상 받으면 계산)"}`,
+      );
+      console.log("분기 지수:", s.series.map((p) => `${p.quarter}:${p.index.toFixed(0)}`).join(" "));
+      console.log(`하락장 분기: ${JSON.parse(s.downturnQuarters).join(", ") || "없음"} (최대 낙폭 ${s.downturnDepth?.toFixed(1) ?? "-"}%)`);
+      const basis = regionBasis(code, today);
+      for (const c of mine.filter((m) => m.lawdCd === code)) {
+        const trades = complexTrades(c);
+        const before = computeLiquidity(trades, c.households, today, null);
+        const after = computeLiquidity(trades, c.households, today, basis);
+        console.log(`\n${c.aptName}: 예전 ${before.score}점 → 새 방식 ${after.score}점 (${after.label})`);
+        for (const r of after.reasons) console.log(`  · ${r}`);
+      }
+    }
     return;
   }
 

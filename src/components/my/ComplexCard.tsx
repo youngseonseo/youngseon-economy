@@ -7,7 +7,7 @@ import { PriceChart } from "./PriceChart";
 
 export function ComplexCard({ c, today }: { c: MyComplexView; today: string }) {
   const loading = c.monthsLoaded < c.historyMonths;
-  const liq = computeLiquidity(c.trades, c.households, today);
+  const liq = computeLiquidity(c.trades, c.households, today, c.region);
   return (
     <article className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
       <header className="flex flex-wrap items-start justify-between gap-2">
