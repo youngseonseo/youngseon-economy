@@ -9,11 +9,16 @@
  *   npm run trades -- --kapt-raw 11380     # K-apt 단지 목록 API 원문 (활용신청 확인용)
  *   npm run trades -- --kapt-raw A10027875 # K-apt 기본 정보 API 원문
  *   npm run trades -- --households         # MY 단지 중 세대수 빈 곳을 K-apt에서 채움
+ *   npm run trades -- --seoul              # 서울 25개 구 최근 16개월 받고 구별 변동률 계산
+ *   npm run trades -- --seoul-compute      # 받아 둔 데이터로 구별 변동률만 다시 계산
+ *
+ * DB에 쓰는 명령은 dev 서버를 끄고 실행하는 것이 안전 (실행 후 화면이 안 바뀌면 서버 재시작)
  *
  * 인증키: .env 의 DATA_GO_KR_SERVICE_KEY
  */
 import { fetchRaw, MolitError } from "../src/lib/molit";
 import { regionName } from "../src/config/regions";
+import { computeDistrictChanges, syncSeoulDistricts } from "../src/lib/district";
 import { fillMissingHouseholds } from "../src/lib/households";
 import { rawBasis, rawList } from "../src/lib/kapt";
 import { HISTORY_MONTHS, monthsLoaded, searchComplexes, syncMyRegions, syncRegion } from "../src/lib/trades";
@@ -43,6 +48,24 @@ async function main() {
     const arg = flag("--kapt-raw") ?? "";
     const data = /^\d{5}$/.test(arg) ? await rawList(arg) : await rawBasis(arg);
     console.log(JSON.stringify(data, null, 2).slice(0, 4000));
+    return;
+  }
+
+  if (args.includes("--seoul") || args.includes("--seoul-compute")) {
+    if (args.includes("--seoul")) {
+      await syncSeoulDistricts((gu, i) => process.stdout.write(`\r  ${i + 1}/25 ${gu}        `));
+      console.log();
+    }
+    const rows = computeDistrictChanges().sort((a, b) => (b.yoy ?? -99) - (a.yoy ?? -99));
+    console.table(
+      rows.map((r) => ({
+        구: r.name,
+        "1년 전 대비": r.yoy === null ? "-" : `${r.yoy.toFixed(1)}%`,
+        "직전 3개월 대비": r.qoq === null ? "-" : `${r.qoq.toFixed(1)}%`,
+        "묶음(1년/3개월)": `${r.pairsYoy}/${r.pairsQoq}`,
+        "최근 거래": r.dealsRecent,
+      })),
+    );
     return;
   }
 

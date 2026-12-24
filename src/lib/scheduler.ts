@@ -3,6 +3,7 @@ import { desc } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { AiAuthError, processPending } from "./ai";
 import { collectAll, type CollectTrigger } from "./collect";
+import { syncSeoulDistricts } from "./district";
 import { fillMissingHouseholds } from "./households";
 import { syncMyRegions } from "./trades";
 
@@ -19,11 +20,13 @@ const globalForCron = globalThis as unknown as {
   __newsCron?: ScheduledTask;
   __tradesCron?: ScheduledTask;
   __newsRunning?: boolean;
+  __tradesRunning?: boolean;
 };
 
-/** 관심 단지가 있는 지역의 실거래가 갱신 (인증키 없으면 건너뜀) */
+/** 관심 단지 세대수·실거래가 + 서울 구별 변동률 갱신 (인증키 없으면 건너뜀) */
 export async function runTradesSync() {
-  if (!process.env.DATA_GO_KR_SERVICE_KEY?.trim()) return;
+  if (!process.env.DATA_GO_KR_SERVICE_KEY?.trim() || globalForCron.__tradesRunning) return;
+  globalForCron.__tradesRunning = true;
   try {
     for (const r of await fillMissingHouseholds()) {
       console.log(`[scheduler] 세대수 ${r.aptName}: ${r.households ?? "-"} (${r.note})`);
@@ -31,9 +34,23 @@ export async function runTradesSync() {
     for (const r of await syncMyRegions()) {
       console.log(`[scheduler] 실거래가 ${r.lawdCd}: ${r.months}개월, ${r.trades}건${r.error ? `, 오류: ${r.error}` : ""}`);
     }
+    const seoul = await syncSeoulDistricts();
+    const failed = seoul.filter((r) => r.error);
+    console.log(
+      `[scheduler] 서울 구별 변동률 갱신: ${seoul.length}개 구, 새로 받은 달 ${seoul.reduce((a, r) => a + r.months, 0)}개` +
+        (failed.length ? `, 실패 ${failed.map((r) => `${r.lawdCd}(${r.error})`).join(", ")}` : ""),
+    );
   } catch (e) {
     console.error("[scheduler] 실거래가 갱신 실패", e);
+  } finally {
+    globalForCron.__tradesRunning = false;
   }
+}
+
+/** 구별 변동률이 없거나 하루 넘게 지났으면 서버 시작 때 한 번 갱신 */
+function districtStale(): boolean {
+  const [row] = getDb().select().from(schema.districtChanges).limit(1).all();
+  return !row || Date.now() - row.computedAt.getTime() > 24 * 3600_000;
 }
 
 /**
@@ -97,6 +114,11 @@ export function startScheduler() {
     timezone: TIMEZONE,
     noOverlap: true,
   });
+
+  if (districtStale()) {
+    console.log("[scheduler] 서울 구별 변동률이 없거나 오래돼서 지금 갱신 (처음엔 몇 분 걸림)");
+    void runTradesSync();
+  }
 
   const last = lastRunAt();
   if (!last || Date.now() - last.getTime() > STARTUP_STALE_MS) {

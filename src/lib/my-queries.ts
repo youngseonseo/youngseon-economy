@@ -51,6 +51,11 @@ export async function getMyComplexes(): Promise<MyComplexView[]> {
   });
 }
 
+export async function getDistrictChanges() {
+  await connection();
+  return getDb().select().from(schema.districtChanges).all();
+}
+
 export async function getKeyStatus() {
   await connection();
   return hasServiceKey();

@@ -43,3 +43,6 @@ export function regionName(code: string): string {
 }
 
 export const isRegionCode = (code: string) => /^\d{5}$/.test(code);
+
+/** 서울 25개 구 */
+export const SEOUL_GU: Region[] = REGIONS.filter((r) => r.code.startsWith("11"));

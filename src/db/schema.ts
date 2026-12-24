@@ -126,3 +126,21 @@ export const myComplexes = sqliteTable("my_complexes", {
 
 export type AptTrade = typeof aptTrades.$inferSelect;
 export type MyComplex = typeof myComplexes.$inferSelect;
+
+/** 서울 구별 아파트 매매가 변동률 (실거래가로 자체 계산, 하루 1번 갱신) */
+export const districtChanges = sqliteTable("district_changes", {
+  lawdCd: text("lawd_cd").primaryKey(),
+  name: text("name").notNull(),
+  /** 최근 3개월 (예: "2026-09~11") */
+  recentLabel: text("recent_label").notNull(),
+  /** 직전 3개월 대비 변동률 (%) */
+  qoq: real("qoq"),
+  /** 1년 전 같은 3개월 대비 변동률 (%) */
+  yoy: real("yoy"),
+  /** 비교에 쓴 단지·면적 묶음 수 */
+  pairsQoq: integer("pairs_qoq").notNull().default(0),
+  pairsYoy: integer("pairs_yoy").notNull().default(0),
+  /** 최근 3개월 거래 건수 */
+  dealsRecent: integer("deals_recent").notNull().default(0),
+  computedAt: integer("computed_at", { mode: "timestamp_ms" }).notNull(),
+});
