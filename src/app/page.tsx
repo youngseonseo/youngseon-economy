@@ -1,15 +1,12 @@
-import Link from "next/link";
 import { Suspense } from "react";
-import { ArticleCard } from "@/components/ArticleCard";
 import { TopNewsItem } from "@/components/TopNewsItem";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { DistrictBoard } from "@/components/district/DistrictBoard";
 import { MarketBoard } from "@/components/market/MarketBoard";
 import { SiteHeader } from "@/components/SiteHeader";
-import { SECTION_SLUGS } from "@/config/feeds";
 import { windows } from "@/lib/district";
 import { getDistrictChanges, getMarket } from "@/lib/my-queries";
-import { getSectionPreviews, getTopNews, TOP_NEWS_HOURS } from "@/lib/queries";
+import { getTopNews, TOP_NEWS_HOURS } from "@/lib/queries";
 
 /** 서울 25개 구 아파트값 변동률 */
 async function SeoulDistricts() {
@@ -55,37 +52,6 @@ async function TopNews() {
   );
 }
 
-/** 섹션별 최신 3건 */
-async function SectionPreviews() {
-  const previews = await getSectionPreviews(3);
-  return (
-    <div className="grid gap-x-8 sm:grid-cols-2">
-      {previews.map(({ section, articles }) => (
-        <section key={section} className="border-t border-zinc-200 pt-4 pb-2 dark:border-zinc-800">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-base font-bold">{section}</h2>
-            <Link
-              href={`/section/${SECTION_SLUGS[section]}`}
-              className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-            >
-              더보기 →
-            </Link>
-          </div>
-          {articles.length === 0 ? (
-            <p className="py-4 text-sm text-zinc-500">아직 기사가 없습니다.</p>
-          ) : (
-            <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {articles.map((a) => (
-                <ArticleCard key={a.id} article={a} compact />
-              ))}
-            </div>
-          )}
-        </section>
-      ))}
-    </div>
-  );
-}
-
 export default function Home() {
   return (
     <>
@@ -116,9 +82,6 @@ export default function Home() {
             <TopNews />
           </Suspense>
         </section>
-        <Suspense fallback={<ListSkeleton rows={6} />}>
-          <SectionPreviews />
-        </Suspense>
       </main>
     </>
   );

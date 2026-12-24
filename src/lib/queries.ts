@@ -61,22 +61,6 @@ export async function getBySection(section: Section, limit: number): Promise<Art
     .all();
 }
 
-/** 섹션별 최신 기사 몇 건씩 (첫 화면 미리보기) */
-export async function getSectionPreviews(perSection: number) {
-  await connection();
-  const db = getDb();
-  return SECTIONS.map((section) => ({
-    section,
-    articles: db
-      .select(cardColumns)
-      .from(articles)
-      .where(eq(articles.section, section))
-      .orderBy(desc(articles.publishedAt))
-      .limit(perSection)
-      .all(),
-  }));
-}
-
 /** 마지막 수집 시각 */
 export async function getLastUpdated(): Promise<Date | null> {
   await connection();
