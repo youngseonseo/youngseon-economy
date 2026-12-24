@@ -62,7 +62,8 @@ async function main() {
         구: r.name,
         "1년 전 대비": r.yoy === null ? "-" : `${r.yoy.toFixed(1)}%`,
         "직전 3개월 대비": r.qoq === null ? "-" : `${r.qoq.toFixed(1)}%`,
-        "묶음(1년/3개월)": `${r.pairsYoy}/${r.pairsQoq}`,
+        "직전 1개월 대비": r.mom === null ? "-" : `${r.mom.toFixed(1)}%`,
+        "묶음(1년/3개월/1개월)": `${r.pairsYoy}/${r.pairsQoq}/${r.pairsMom}`,
         "최근 거래": r.dealsRecent,
       })),
     );

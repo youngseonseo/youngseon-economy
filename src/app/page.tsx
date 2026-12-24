@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { ArticleCard } from "@/components/ArticleCard";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { DistrictBoard } from "@/components/district/DistrictBoard";
-import { MyWidget } from "@/components/my/MyWidget";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SECTION_SLUGS } from "@/config/feeds";
 import { windows } from "@/lib/district";
@@ -26,8 +25,11 @@ async function SeoulDistricts() {
   return (
     <DistrictBoard
       rows={rows}
-      recentLabel={w.recentLabel}
-      compareLabels={{ yoy: `1년 전(${w.yearAgoLabel})`, qoq: `직전 3개월(${w.prevLabel})` }}
+      periodLabels={{
+        mom: `${w.lastMonthLabel} 계약을 ${w.monthBeforeLabel}과 비교 (한 달치라 출렁임이 큼)`,
+        qoq: `${w.recentLabel} 계약을 직전 3개월(${w.prevLabel})과 비교`,
+        yoy: `${w.recentLabel} 계약을 1년 전(${w.yearAgoLabel})과 비교`,
+      }}
     />
   );
 }
@@ -89,19 +91,6 @@ export default function Home() {
           </h2>
           <Suspense fallback={<div className="h-48 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900" />}>
             <SeoulDistricts />
-          </Suspense>
-        </section>
-        <section aria-labelledby="my-widget" className="pt-6">
-          <div className="mb-2 flex items-baseline justify-between">
-            <h2 id="my-widget" className="text-sm font-bold">
-              MY 관심 단지
-            </h2>
-            <Link href="/my" className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-              그래프 보기 →
-            </Link>
-          </div>
-          <Suspense fallback={<div className="h-20 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900" />}>
-            <MyWidget />
           </Suspense>
         </section>
         <section className="pt-6 pb-8">

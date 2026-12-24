@@ -5,16 +5,19 @@ import { Fragment, useState } from "react";
 export type DistrictRow = {
   lawdCd: string;
   name: string;
+  mom: number | null;
   qoq: number | null;
   yoy: number | null;
+  pairsMom: number;
   pairsQoq: number;
   pairsYoy: number;
   dealsRecent: number;
 };
 
 const METRICS = [
-  { key: "yoy", label: "1년 전 대비" },
-  { key: "qoq", label: "직전 3개월 대비" },
+  { key: "mom", label: "1개월", pairs: "pairsMom", short: "1개월" },
+  { key: "qoq", label: "3개월", pairs: "pairsQoq", short: "3개월" },
+  { key: "yoy", label: "1년", pairs: "pairsYoy", short: "1년" },
 ] as const;
 type Metric = (typeof METRICS)[number]["key"];
 
@@ -36,22 +39,27 @@ function Change({ v, size = "lg" }: { v: number | null; size?: "lg" | "sm" }) {
 
 export function DistrictBoard({
   rows,
-  recentLabel,
-  compareLabels,
+  periodLabels,
 }: {
   rows: DistrictRow[];
-  recentLabel: string;
-  compareLabels: Record<Metric, string>;
+  /** 지표별 "무엇을 무엇과 비교했는지" 설명 */
+  periodLabels: Record<Metric, string>;
 }) {
   const [metric, setMetric] = useState<Metric>("yoy");
   const [all, setAll] = useState(false);
-  const other: Metric = metric === "yoy" ? "qoq" : "yoy";
+  // 타일 아래 작은 숫자: 1년 보기일 땐 1개월, 그 외엔 1년
+  const other: Metric = metric === "yoy" ? "mom" : "yoy";
+  const otherLabel = METRICS.find((m) => m.key === other)!.short;
+  const pairsKey = METRICS.find((m) => m.key === metric)!.pairs;
   const sorted = [...rows].sort((a, b) => (b[metric] ?? -999) - (a[metric] ?? -999));
   const valid = rows.map((r) => r[metric]).filter((v): v is number => v !== null);
   const up = valid.filter((v) => v > 0.05).length;
   const down = valid.filter((v) => v < -0.05).length;
   // 기본은 상승 상위 5개 + 하위 5개만 (뉴스가 아래로 밀리지 않게)
-  const shown = all || sorted.length <= 10 ? sorted : [...sorted.slice(0, 5), ...sorted.slice(-5)];
+  // 값이 없는 구('-')는 상위·하위 5개에서 빼고 전체 보기 맨 끝에만
+  const ranked = sorted.filter((r) => r[metric] !== null);
+  const shown = all || ranked.length <= 10 ? sorted : [...ranked.slice(0, 5), ...ranked.slice(-5)];
+  const hidden = sorted.length - shown.length;
 
   return (
     <div>
@@ -60,7 +68,8 @@ export function DistrictBoard({
           상승 <b className="text-red-600 dark:text-red-400">{up}</b>개 구 · 하락{" "}
           <b className="text-blue-600 dark:text-blue-400">{down}</b>개 구
         </p>
-        <div className="flex gap-1" role="group" aria-label="비교 기간">
+        <div className="flex items-center gap-1" role="group" aria-label="비교 기간">
+          <span className="mr-1 text-xs text-zinc-500">직전 대비</span>
           {METRICS.map((m) => (
             <button
               key={m.key}
@@ -82,13 +91,13 @@ export function DistrictBoard({
       <ol className="mt-3 grid grid-cols-5 gap-1">
         {shown.map((r, i) => (
           <Fragment key={r.lawdCd}>
-            {!all && sorted.length > 10 && i === 5 ? (
+            {!all && hidden > 0 && i === 5 ? (
               <li key="gap" className="col-span-5 text-center text-[10px] leading-3 text-zinc-400" aria-hidden>
-                ⋯ 중간 {sorted.length - 10}개 구 ⋯
+                ⋯ 나머지 {hidden}개 구 ⋯
               </li>
             ) : null}
           <li
-            title={`최근 3개월 거래 ${r.dealsRecent}건 · 비교 묶음 ${r[metric === "yoy" ? "pairsYoy" : "pairsQoq"]}개`}
+            title={`최근 3개월 거래 ${r.dealsRecent}건 · 비교 묶음 ${r[pairsKey]}개`}
             className="rounded-md border border-zinc-200 px-1.5 py-1.5 sm:px-2.5 dark:border-zinc-800"
           >
             <p className="truncate text-[11px] font-medium sm:text-xs">{r.name}</p>
@@ -96,7 +105,7 @@ export function DistrictBoard({
               <Change v={r[metric]} />
             </p>
             <p className="hidden text-[11px] text-zinc-500 sm:block">
-              {metric === "yoy" ? "3개월" : "1년"} <Change v={r[other]} size="sm" />
+              {otherLabel} <Change v={r[other]} size="sm" />
             </p>
           </li>
           </Fragment>
@@ -112,7 +121,7 @@ export function DistrictBoard({
         </button>
       ) : null}
       <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
-        {recentLabel} 계약을 {compareLabels[metric]}과 비교. 국토부 실거래가로 같은 단지·같은 면적 거래끼리 비교해 자체 계산한
+        {periodLabels[metric]}. {rows.some((r) => r[metric] === null) ? "'-'는 비교할 거래가 적어 계산하지 않은 구. " : ""} 국토부 실거래가로 같은 단지·같은 면적 거래끼리 비교해 자체 계산한
         값이라 한국부동산원 공식 지수와 다를 수 있습니다.
       </p>
     </div>

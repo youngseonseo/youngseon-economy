@@ -6,7 +6,8 @@
  *  1) 묶음마다 두 기간 각각의 거래가 중간값을 구하고 비율(로그)을 냄
  *  2) 비율이 너무 튀는 묶음(±40% 초과, 대부분 특수 거래)은 버림
  *  3) 묶음별 비율을 거래 건수로 가중 평균 → 구 전체 변동률
- * 기간: 최근 3개월(이번 달 제외, 신고 기한 30일 때문) vs 직전 3개월 / 1년 전 같은 3개월
+ * 기간: 최근 3개월(이번 달 제외, 신고 기한 30일 때문) vs 직전 3개월 / 1년 전 같은 3개월,
+ *       그리고 지난달 vs 그 전달 (한 달치라 비교 묶음이 적어 더 출렁임)
  * 한국부동산원 공식 지수와는 계산법이 달라 숫자가 다를 수 있습니다.
  */
 import { and, eq, gte, lte } from "drizzle-orm";
@@ -33,7 +34,21 @@ export function windows(now = new Date()) {
   const recent = win(1, 3);
   const prev = win(4, 6);
   const yearAgo = win(13, 15);
-  return { recent, prev, yearAgo, recentLabel: label(recent), prevLabel: label(prev), yearAgoLabel: label(yearAgo) };
+  const lastMonth = win(1, 1);
+  const monthBefore = win(2, 2);
+  const month = (w: Window) => w.from.slice(0, 7);
+  return {
+    recent,
+    prev,
+    yearAgo,
+    lastMonth,
+    monthBefore,
+    recentLabel: label(recent),
+    prevLabel: label(prev),
+    yearAgoLabel: label(yearAgo),
+    lastMonthLabel: month(lastMonth),
+    monthBeforeLabel: month(monthBefore),
+  };
 }
 
 const median = (xs: number[]) => {
@@ -89,12 +104,15 @@ export function computeDistrictChanges(now = new Date()) {
     const recent = dealsIn(gu.code, w.recent);
     const qoq = pairedChange(recent, dealsIn(gu.code, w.prev));
     const yoy = pairedChange(recent, dealsIn(gu.code, w.yearAgo));
+    const mom = pairedChange(dealsIn(gu.code, w.lastMonth), dealsIn(gu.code, w.monthBefore));
     return {
       lawdCd: gu.code,
       name: gu.name.replace("서울 ", ""),
       recentLabel: w.recentLabel,
+      mom: mom.pct,
       qoq: qoq.pct,
       yoy: yoy.pct,
+      pairsMom: mom.pairs,
       pairsQoq: qoq.pairs,
       pairsYoy: yoy.pairs,
       dealsRecent: recent.length,

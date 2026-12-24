@@ -133,11 +133,14 @@ export const districtChanges = sqliteTable("district_changes", {
   name: text("name").notNull(),
   /** 최근 3개월 (예: "2026-09~11") */
   recentLabel: text("recent_label").notNull(),
+  /** 직전 1개월 대비 변동률 (%): 지난달 vs 그 전달 */
+  mom: real("mom"),
   /** 직전 3개월 대비 변동률 (%) */
   qoq: real("qoq"),
   /** 1년 전 같은 3개월 대비 변동률 (%) */
   yoy: real("yoy"),
   /** 비교에 쓴 단지·면적 묶음 수 */
+  pairsMom: integer("pairs_mom").notNull().default(0),
   pairsQoq: integer("pairs_qoq").notNull().default(0),
   pairsYoy: integer("pairs_yoy").notNull().default(0),
   /** 최근 3개월 거래 건수 */
