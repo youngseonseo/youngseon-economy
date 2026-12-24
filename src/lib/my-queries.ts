@@ -3,6 +3,7 @@ import { asc } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb, schema } from "../db";
 import { kstToday, type RegionBasis } from "./liquidity";
+import { computeSignals, getMarketViews } from "./market";
 import { areaKey } from "./price";
 import { regionBasis } from "./region-stats";
 import { complexTrades, HISTORY_MONTHS, isSyncing, monthsLoaded } from "./trades";
@@ -67,4 +68,11 @@ export async function getDistrictChanges() {
 export async function getKeyStatus() {
   await connection();
   return hasServiceKey();
+}
+
+/** 홈 "시장 지표": 지표 값 + 경기 신호 */
+export async function getMarket() {
+  await connection();
+  const views = getMarketViews(kstToday());
+  return { views, signals: computeSignals(views) };
 }

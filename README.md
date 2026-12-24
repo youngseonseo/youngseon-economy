@@ -48,6 +48,14 @@ http://localhost:3000 을 열면 됩니다. 서버가 켜져 있는 동안 매�
   - `npm run trades -- --region-stats`로 직접 갱신하고 점수 근거를 볼 수 있음
 - 지역 목록은 [`src/config/regions.ts`](src/config/regions.ts). 목록에 없는 지역은 화면에서 시군구 코드 5자리를 직접 입력
 
+## 시장 지표 (홈)
+
+- 주가지수(코스피·코스닥·S&P 500·나스닥·다우·닛케이), 돈의 흐름(원/달러·외국인 순매수·기준금리·국고채·미 국채·달러지수·M2), 경기 위축 신호(미 장단기 금리차·VIX·하이일드 스프레드·한국 신용 스프레드·경기선행지수·유가)
+- 한국은 한국은행 ECOS(`ECOS_API_KEY`), 해외는 미국 연준 FRED(`FRED_API_KEY`). 둘 다 무료, 전일 종가 기준(실시간 아님)
+- 매일 07:30·18:00 자동 갱신, 서버를 켤 때 20시간 넘게 지났으면 바로 갱신. 처음엔 2년치(월간은 40개월)를 받음
+- "경기 신호"는 흔히 쓰는 참고 기준으로 정상·주의·경고를 나눈 것 (예: 장단기 금리차 마이너스 = 경고, VIX 20 이상 = 주의). 기준은 [`src/lib/market.ts`](src/lib/market.ts)의 `computeSignals`
+- 지표 추가·변경은 [`src/config/indicators.ts`](src/config/indicators.ts)에 한 줄. `npm run market`으로 직접 갱신하고 값·신호를 표로 확인 (`--show`는 받지 않고 보기만)
+
 ## 언론사 추가
 
 [`src/config/feeds.ts`](src/config/feeds.ts)의 `FEEDS`에 한 줄 추가하고 `enabled: true`로 두면 됩니다. 피드 전체가 한 섹션이면 `section`을 지정하세요.

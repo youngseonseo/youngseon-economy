@@ -14,7 +14,8 @@
     "db:stats": "tsx scripts/db-stats.ts",
     "process": "tsx scripts/process.ts",
     "reclassify": "tsx scripts/reclassify.ts",
-    "trades": "tsx scripts/trades.ts"
+    "trades": "tsx scripts/trades.ts",
+    "market": "tsx scripts/market.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

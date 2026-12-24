@@ -180,3 +180,22 @@ export const kaptComplexes = sqliteTable(
   },
   (t) => [index("kapt_complexes_lawd_idx").on(t.lawdCd)],
 );
+
+/** 시장 지표 일별/월별 값 (src/config/indicators.ts 의 id). 월간 지표는 date 를 그 달 1일로 */
+export const marketPoints = sqliteTable(
+  "market_points",
+  {
+    indicator: text("indicator").notNull(),
+    /** YYYY-MM-DD */
+    date: text("date").notNull(),
+    value: real("value").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.indicator, t.date] })],
+);
+
+/** 지표별 마지막으로 받은 시각과 오류 */
+export const marketSync = sqliteTable("market_sync", {
+  indicator: text("indicator").primaryKey(),
+  syncedAt: integer("synced_at", { mode: "timestamp_ms" }).notNull(),
+  error: text("error"),
+});

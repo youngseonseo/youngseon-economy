@@ -5,6 +5,7 @@ import { AiAuthError, processPending } from "./ai";
 import { collectAll, type CollectTrigger } from "./collect";
 import { syncSeoulDistricts } from "./district";
 import { fillMissingHouseholds } from "./households";
+import { hasEcosKey, hasFredKey, marketStale, syncMarket } from "./market";
 import { updateRegionStats } from "./region-stats";
 import { syncMyRegions } from "./trades";
 
@@ -14,6 +15,9 @@ const TIMEZONE = "Asia/Seoul";
 /** 서버를 켰을 때 마지막 수집이 이보다 오래됐으면 바로 한 번 수집 */
 const STARTUP_STALE_MS = 55 * 60_000;
 
+/** 시장 지표 (전일 종가): 아침 7시 30분, 저녁 6시 (한국 시간). 미국은 아침, 한국은 저녁에 전날·당일 값이 올라옴 */
+export const MARKET_SCHEDULE = "30 7,18 * * *";
+
 /** MY 관심 단지 실거래가: 매일 아침 6시 30분 (한국 시간) */
 export const TRADES_SCHEDULE = "30 6 * * *";
 
@@ -22,7 +26,27 @@ const globalForCron = globalThis as unknown as {
   __tradesCron?: ScheduledTask;
   __newsRunning?: boolean;
   __tradesRunning?: boolean;
+  __marketCron?: ScheduledTask;
+  __marketRunning?: boolean;
 };
+
+/** 시장 지표 갱신 (ECOS·FRED 키가 하나도 없으면 건너뜀) */
+export async function runMarketSync() {
+  if ((!hasEcosKey() && !hasFredKey()) || globalForCron.__marketRunning) return;
+  globalForCron.__marketRunning = true;
+  try {
+    const r = await syncMarket();
+    const failed = r.filter((x) => x.error);
+    console.log(
+      `[scheduler] 시장 지표 갱신: ${r.filter((x) => !x.skipped && !x.error).length}개` +
+        (failed.length ? `, 실패 ${failed.map((x) => `${x.id}(${x.error})`).join(", ")}` : ""),
+    );
+  } catch (e) {
+    console.error("[scheduler] 시장 지표 갱신 실패", e);
+  } finally {
+    globalForCron.__marketRunning = false;
+  }
+}
 
 /** 관심 단지 세대수·실거래가 + 서울 구별 변동률 갱신 (인증키 없으면 건너뜀) */
 export async function runTradesSync() {
@@ -127,6 +151,13 @@ export function startScheduler() {
     timezone: TIMEZONE,
     noOverlap: true,
   });
+
+  globalForCron.__marketCron ??= cron.schedule(MARKET_SCHEDULE, runMarketSync, {
+    name: "market-sync",
+    timezone: TIMEZONE,
+    noOverlap: true,
+  });
+  if (marketStale()) void runMarketSync();
 
   if (districtStale()) {
     console.log("[scheduler] 서울 구별 변동률이 없거나 오래돼서 지금 갱신 (처음엔 몇 분 걸림)");

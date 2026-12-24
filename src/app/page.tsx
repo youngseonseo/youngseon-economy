@@ -3,10 +3,11 @@ import { Suspense } from "react";
 import { ArticleCard } from "@/components/ArticleCard";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { DistrictBoard } from "@/components/district/DistrictBoard";
+import { MarketBoard } from "@/components/market/MarketBoard";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SECTION_SLUGS } from "@/config/feeds";
 import { windows } from "@/lib/district";
-import { getDistrictChanges } from "@/lib/my-queries";
+import { getDistrictChanges, getMarket } from "@/lib/my-queries";
 import { getRecent, getSectionPreviews } from "@/lib/queries";
 
 const RECENT_HOURS = 6;
@@ -32,6 +33,12 @@ async function SeoulDistricts() {
       }}
     />
   );
+}
+
+/** 주가지수·돈의 흐름·경기 위축 신호 */
+async function Market() {
+  const { views, signals } = await getMarket();
+  return <MarketBoard views={views} signals={signals} />;
 }
 
 /** 최근 6시간 주요 뉴스 (경제와 무관한 기사 제외) */
@@ -91,6 +98,14 @@ export default function Home() {
           </h2>
           <Suspense fallback={<div className="h-48 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900" />}>
             <SeoulDistricts />
+          </Suspense>
+        </section>
+        <section aria-labelledby="market" className="pt-6">
+          <h2 id="market" className="mb-2 text-sm font-bold">
+            시장 지표
+          </h2>
+          <Suspense fallback={<div className="h-48 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900" />}>
+            <Market />
           </Suspense>
         </section>
         <section className="pt-6 pb-8">
