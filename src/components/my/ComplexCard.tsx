@@ -1,10 +1,13 @@
-import { removeComplexAction, updateListingAction } from "@/app/my/actions";
+import { removeComplexAction, updateHouseholdsAction, updateListingAction } from "@/app/my/actions";
+import { computeLiquidity } from "@/lib/liquidity";
 import type { MyComplexView } from "@/lib/my-queries";
 import { listingHref } from "@/lib/price";
+import { LiquidityBadge } from "./LiquidityBadge";
 import { PriceChart } from "./PriceChart";
 
 export function ComplexCard({ c, today }: { c: MyComplexView; today: string }) {
   const loading = c.monthsLoaded < c.historyMonths;
+  const liq = computeLiquidity(c.trades, c.households, today);
   return (
     <article className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -12,7 +15,17 @@ export function ComplexCard({ c, today }: { c: MyComplexView; today: string }) {
           <h2 className="text-lg font-bold">{c.aptName}</h2>
           <p className="text-xs text-zinc-500">
             {c.regionName} {c.umdName}
+            {c.households ? (
+              <>
+                {" · "}
+                <span className="font-medium text-zinc-700 dark:text-zinc-300">{c.households.toLocaleString("ko-KR")}세대</span>
+                {c.householdsSource === "manual" ? " (직접 입력)" : ""}
+              </>
+            ) : null}
           </p>
+          <div className="mt-2">
+            <LiquidityBadge liq={liq} />
+          </div>
         </div>
         <a
           href={listingHref(c)}
@@ -51,6 +64,21 @@ export function ComplexCard({ c, today }: { c: MyComplexView; today: string }) {
           <button className="rounded-md border border-zinc-300 px-2.5 py-1.5 font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300">
             링크 저장
           </button>
+        </form>
+        <form action={updateHouseholdsAction} className="mt-2 flex flex-wrap items-center gap-2">
+          <input type="hidden" name="id" value={c.id} />
+          <input
+            name="households"
+            inputMode="numeric"
+            aria-label="세대수"
+            defaultValue={c.households ?? ""}
+            placeholder="세대수"
+            className="w-28 rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+          />
+          <button className="rounded-md border border-zinc-300 px-2.5 py-1.5 font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300">
+            세대수 저장
+          </button>
+          <span>비우고 저장하면 K-apt에서 자동으로 다시 찾습니다.</span>
         </form>
         <form action={removeComplexAction} className="mt-2">
           <input type="hidden" name="id" value={c.id} />

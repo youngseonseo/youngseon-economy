@@ -113,6 +113,12 @@ export const myComplexes = sqliteTable("my_complexes", {
   jibun: text("jibun").notNull().default(""),
   /** 매물 확인용 링크 (네이버 부동산 단지 페이지 등). 없으면 네이버 검색으로 연결 */
   listingUrl: text("listing_url"),
+  /** 공동주택관리정보시스템(K-apt) 단지코드 */
+  kaptCode: text("kapt_code"),
+  /** 세대수 */
+  households: integer("households"),
+  /** 세대수 출처: api(K-apt) | manual(직접 입력) */
+  householdsSource: text("households_source"),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()
     .default(sql`(unixepoch() * 1000)`),

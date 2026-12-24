@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getMyComplexes } from "@/lib/my-queries";
+import { computeLiquidity, kstToday } from "@/lib/liquidity";
 import { areaKey, formatPrice } from "@/lib/price";
+import { LiquidityBadge } from "./LiquidityBadge";
 
 /** 홈 화면 상단: 관심 단지별 대표 면적의 최근 실거래가 */
 export async function MyWidget() {
@@ -12,6 +14,7 @@ export async function MyWidget() {
       </Link>
     );
   }
+  const today = kstToday();
   return (
     <ul className="grid gap-2 sm:grid-cols-2">
       {complexes.map((c) => {
@@ -42,6 +45,10 @@ export async function MyWidget() {
               <p className="text-xs text-zinc-500">
                 {main ? `전용 ${main}㎡` : ""}
                 {last ? ` · ${last.dealDate} · ${last.floor ?? "-"}층` : ""}
+                {c.households ? ` · ${c.households.toLocaleString("ko-KR")}세대` : ""}
+              </p>
+              <p className="mt-1.5">
+                <LiquidityBadge liq={computeLiquidity(c.trades, c.households, today)} compact />
               </p>
             </Link>
           </li>

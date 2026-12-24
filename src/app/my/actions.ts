@@ -5,6 +5,7 @@ import { refresh, revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { isRegionCode, regionName } from "@/config/regions";
 import { getDb, schema } from "@/db";
+import { fillMissingHouseholds } from "@/lib/households";
 import { hasServiceKey } from "@/lib/my-queries";
 import { type ComplexCandidate, monthsLoaded, searchComplexes, syncRegion } from "@/lib/trades";
 
@@ -67,11 +68,15 @@ export async function addComplexAction(form: FormData) {
     .from(t)
     .where(aptSeq ? and(eq(t.lawdCd, lawdCd), eq(t.aptSeq, aptSeq)) : and(eq(t.lawdCd, lawdCd), eq(t.aptName, aptName), eq(t.umdName, umdName), eq(t.jibun, jibun)))
     .get();
-  if (!exists) {
-    db.insert(t).values({ lawdCd, regionName: regionName(lawdCd), aptSeq, aptName, umdName, jibun }).run();
-  }
-  // 응답을 보낸 뒤 10년치를 이어서 받음 (이미 받은 달은 건너뜀)
-  after(() => syncRegion(lawdCd).then((r) => r.error && console.warn(`[trades] ${lawdCd}: ${r.error}`)));
+  const id =
+    exists?.id ??
+    db.insert(t).values({ lawdCd, regionName: regionName(lawdCd), aptSeq, aptName, umdName, jibun }).returning({ id: t.id }).get().id;
+  // 응답을 보낸 뒤: 세대수(K-apt, 활용신청 된 경우만) 찾고, 10년치를 이어서 받음 (이미 받은 달은 건너뜀)
+  after(async () => {
+    for (const r of await fillMissingHouseholds(id)) console.log(`[households] ${r.aptName}: ${r.households ?? "-"} (${r.note})`);
+    const r = await syncRegion(lawdCd);
+    if (r.error) console.warn(`[trades] ${lawdCd}: ${r.error}`);
+  });
   revalidatePath("/");
   refresh();
 }
@@ -92,5 +97,21 @@ export async function updateListingAction(form: FormData) {
     .set({ listingUrl: cleanUrl(form.get("listingUrl")) })
     .where(eq(schema.myComplexes.id, id))
     .run();
+  refresh();
+}
+
+/** 세대수 직접 입력. 비우면 다음 갱신 때 K-apt에서 다시 찾음 */
+export async function updateHouseholdsAction(form: FormData) {
+  const id = Number(form.get("id"));
+  if (!Number.isInteger(id)) return;
+  const n = parseInt(String(form.get("households") ?? "").replace(/[,\s]/g, ""), 10);
+  const valid = Number.isFinite(n) && n > 0 && n < 100000;
+  getDb()
+    .update(schema.myComplexes)
+    .set(valid ? { households: n, householdsSource: "manual" } : { households: null, householdsSource: null })
+    .where(eq(schema.myComplexes.id, id))
+    .run();
+  if (!valid) after(() => fillMissingHouseholds(id));
+  revalidatePath("/");
   refresh();
 }

@@ -5,11 +5,10 @@ import { AddComplexForm } from "@/components/my/AddComplexForm";
 import { AutoRefresh } from "@/components/my/AutoRefresh";
 import { ComplexCard } from "@/components/my/ComplexCard";
 import { SiteHeader } from "@/components/SiteHeader";
+import { kstToday } from "@/lib/liquidity";
 import { getKeyStatus, getMyComplexes } from "@/lib/my-queries";
 
 export const metadata: Metadata = { title: "MY | 영선경제" };
-
-const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
 function KeyMissing() {
   return (

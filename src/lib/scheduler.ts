@@ -3,6 +3,7 @@ import { desc } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { AiAuthError, processPending } from "./ai";
 import { collectAll, type CollectTrigger } from "./collect";
+import { fillMissingHouseholds } from "./households";
 import { syncMyRegions } from "./trades";
 
 /** 매시 정각 (한국 시간) */
@@ -24,6 +25,9 @@ const globalForCron = globalThis as unknown as {
 export async function runTradesSync() {
   if (!process.env.DATA_GO_KR_SERVICE_KEY?.trim()) return;
   try {
+    for (const r of await fillMissingHouseholds()) {
+      console.log(`[scheduler] 세대수 ${r.aptName}: ${r.households ?? "-"} (${r.note})`);
+    }
     for (const r of await syncMyRegions()) {
       console.log(`[scheduler] 실거래가 ${r.lawdCd}: ${r.months}개월, ${r.trades}건${r.error ? `, 오류: ${r.error}` : ""}`);
     }

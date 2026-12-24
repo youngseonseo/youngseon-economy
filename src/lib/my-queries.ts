@@ -16,6 +16,8 @@ export type MyComplexView = {
   regionName: string;
   lawdCd: string;
   listingUrl: string | null;
+  households: number | null;
+  householdsSource: string | null;
   trades: TradePoint[];
   /** 거래 많은 순 전용면적 묶음 */
   areas: { key: number; count: number }[];
@@ -38,6 +40,8 @@ export async function getMyComplexes(): Promise<MyComplexView[]> {
       regionName: c.regionName,
       lawdCd: c.lawdCd,
       listingUrl: c.listingUrl,
+      households: c.households,
+      householdsSource: c.householdsSource,
       trades,
       areas: [...counts].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count),
       monthsLoaded: monthsLoaded(c.lawdCd),

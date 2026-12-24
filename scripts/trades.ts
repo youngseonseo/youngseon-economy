@@ -6,11 +6,16 @@
  *   npm run trades -- 11680                # 강남구 10년치 (이미 받은 달은 건너뜀)
  *   npm run trades                         # MY에 등록한 단지의 지역 전부 갱신
  *   npm run trades -- --search 11680 래미안 # 받아 둔 데이터에서 단지 검색
+ *   npm run trades -- --kapt-raw 11380     # K-apt 단지 목록 API 원문 (활용신청 확인용)
+ *   npm run trades -- --kapt-raw A10027875 # K-apt 기본 정보 API 원문
+ *   npm run trades -- --households         # MY 단지 중 세대수 빈 곳을 K-apt에서 채움
  *
  * 인증키: .env 의 DATA_GO_KR_SERVICE_KEY
  */
 import { fetchRaw, MolitError } from "../src/lib/molit";
 import { regionName } from "../src/config/regions";
+import { fillMissingHouseholds } from "../src/lib/households";
+import { rawBasis, rawList } from "../src/lib/kapt";
 import { HISTORY_MONTHS, monthsLoaded, searchComplexes, syncMyRegions, syncRegion } from "../src/lib/trades";
 
 try {
@@ -31,6 +36,18 @@ async function main() {
     if (!code || !ym) throw new Error("사용법: npm run trades -- --raw <시군구코드 5자리> <YYYYMM>");
     const xml = await fetchRaw(code, ym);
     console.log(xml.length > 4000 ? `${xml.slice(0, 4000)}\n... (총 ${xml.length}자)` : xml);
+    return;
+  }
+
+  if (args.includes("--kapt-raw")) {
+    const arg = flag("--kapt-raw") ?? "";
+    const data = /^\d{5}$/.test(arg) ? await rawList(arg) : await rawBasis(arg);
+    console.log(JSON.stringify(data, null, 2).slice(0, 4000));
+    return;
+  }
+
+  if (args.includes("--households")) {
+    console.table(await fillMissingHouseholds());
     return;
   }
 

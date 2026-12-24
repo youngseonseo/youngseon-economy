@@ -32,6 +32,8 @@ http://localhost:3000 을 열면 됩니다. 서버가 켜져 있는 동안 매�
 - 준비: data.go.kr에서 위 API를 활용신청한 뒤, 발급받은 "일반 인증키(Decoding)"를 `.env`에 `DATA_GO_KR_SERVICE_KEY=...`로 넣고 서버 재시작
 - 사용: MY 탭에서 지역과 단지 이름을 검색해 추가하면 10년치를 받아 그래프로 보여 줌. 매일 아침 6시 30분에 최근 3개월치를 다시 받음
 - 매물: 공식 API가 없어 직접 가져오지 않음. 단지 카드의 "현재 매물 보기"는 네이버 검색으로 연결되고, 설정에서 네이버 부동산 단지 주소를 넣으면 그 페이지로 연결됨
+- 세대수: K-apt [단지 목록](https://www.data.go.kr/data/15057332/openapi.do)·[기본 정보](https://www.data.go.kr/data/15058453/openapi.do) API를 같은 인증키로 활용신청하면 자동으로 채움. 신청 전에는 카드의 "설정"에서 직접 입력
+- 환금성(1~10): 최근 12개월 거래 ÷ 세대수(연간 회전율)를 점수로 바꾸고 단지 규모·최근 3개월 거래로 보정. 계산식은 [`src/lib/liquidity.ts`](src/lib/liquidity.ts)
 - 지역 목록은 [`src/config/regions.ts`](src/config/regions.ts). 목록에 없는 지역은 화면에서 시군구 코드 5자리를 직접 입력
 
 ## 언론사 추가
