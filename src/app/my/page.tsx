@@ -4,9 +4,11 @@ import { ListSkeleton } from "@/components/ListSkeleton";
 import { AddComplexForm } from "@/components/my/AddComplexForm";
 import { AutoRefresh } from "@/components/my/AutoRefresh";
 import { ComplexCard } from "@/components/my/ComplexCard";
+import { type RegionGroup, RegionGroups } from "@/components/my/RegionGroups";
 import { SiteHeader } from "@/components/SiteHeader";
+import { REGIONS } from "@/config/regions";
 import { kstToday } from "@/lib/liquidity";
-import { getKeyStatus, getMyComplexes } from "@/lib/my-queries";
+import { getKeyStatus, getMyComplexes, type MyComplexView } from "@/lib/my-queries";
 
 export const metadata: Metadata = { title: "MY | 영선경제" };
 
@@ -25,6 +27,24 @@ function KeyMissing() {
   );
 }
 
+/** 구별로 묶기 (지역 목록 순서, 목록에 없는 지역은 뒤에) */
+function groupByRegion(complexes: MyComplexView[], today: string): RegionGroup[] {
+  const order = (code: string) => {
+    const i = REGIONS.findIndex((r) => r.code === code);
+    return i < 0 ? REGIONS.length : i;
+  };
+  const codes = [...new Set(complexes.map((c) => c.lawdCd))].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  return codes.map((code) => {
+    const list = complexes.filter((c) => c.lawdCd === code);
+    return {
+      code,
+      label: list[0].regionName,
+      count: list.length,
+      content: list.map((c) => <ComplexCard key={c.id} c={c} today={today} />),
+    };
+  });
+}
+
 async function MyContent() {
   const [hasKey, complexes] = await Promise.all([getKeyStatus(), getMyComplexes()]);
   const today = kstToday();
@@ -36,9 +56,7 @@ async function MyContent() {
       {complexes.length === 0 && hasKey ? (
         <p className="text-sm text-zinc-500">아직 등록한 단지가 없습니다. 위에서 지역과 단지 이름으로 검색해 추가하세요.</p>
       ) : null}
-      {complexes.map((c) => (
-        <ComplexCard key={c.id} c={c} today={today} />
-      ))}
+      <RegionGroups groups={groupByRegion(complexes, today)} />
     </div>
   );
 }
