@@ -32,13 +32,13 @@ async function MyContent() {
     <div className="space-y-4">
       {complexes.some((c) => c.syncing) ? <AutoRefresh /> : null}
       {hasKey ? null : <KeyMissing />}
+      <AddComplexForm disabled={!hasKey} />
+      {complexes.length === 0 && hasKey ? (
+        <p className="text-sm text-zinc-500">아직 등록한 단지가 없습니다. 위에서 지역과 단지 이름으로 검색해 추가하세요.</p>
+      ) : null}
       {complexes.map((c) => (
         <ComplexCard key={c.id} c={c} today={today} />
       ))}
-      {complexes.length === 0 && hasKey ? (
-        <p className="text-sm text-zinc-500">아직 등록한 단지가 없습니다. 아래에서 지역과 단지 이름으로 검색해 추가하세요.</p>
-      ) : null}
-      <AddComplexForm disabled={!hasKey} />
     </div>
   );
 }
