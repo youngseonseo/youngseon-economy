@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArticleCard } from "@/components/ArticleCard";
+import { TopNewsItem } from "@/components/TopNewsItem";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { DistrictBoard } from "@/components/district/DistrictBoard";
 import { MarketBoard } from "@/components/market/MarketBoard";
@@ -8,9 +9,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SECTION_SLUGS } from "@/config/feeds";
 import { windows } from "@/lib/district";
 import { getDistrictChanges, getMarket } from "@/lib/my-queries";
-import { getRecent, getSectionPreviews } from "@/lib/queries";
-
-const RECENT_HOURS = 6;
+import { getSectionPreviews, getTopNews, TOP_NEWS_HOURS } from "@/lib/queries";
 
 /** 서울 25개 구 아파트값 변동률 */
 async function SeoulDistricts() {
@@ -41,16 +40,16 @@ async function Market() {
   return <MarketBoard views={views} signals={signals} summary={summary} />;
 }
 
-/** 최근 6시간 주요 뉴스 (경제와 무관한 기사 제외) */
+/** 주요 뉴스: 여러 언론사가 함께 다룬 사건 순 (경제와 무관한 기사 제외) */
 async function TopNews() {
-  const items = await getRecent(RECENT_HOURS, 8);
-  if (items.length === 0) {
-    return <p className="py-8 text-sm text-zinc-500">최근 {RECENT_HOURS}시간 동안 새 기사가 없습니다.</p>;
+  const clusters = await getTopNews(8);
+  if (clusters.length === 0) {
+    return <p className="py-8 text-sm text-zinc-500">최근 {TOP_NEWS_HOURS}시간 동안 새 기사가 없습니다.</p>;
   }
   return (
     <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
-      {items.map((a) => (
-        <ArticleCard key={a.id} article={a} showSection />
+      {clusters.map((c) => (
+        <TopNewsItem key={c.lead.id} cluster={c} />
       ))}
     </div>
   );
@@ -110,7 +109,9 @@ export default function Home() {
         </section>
         <section className="pt-6 pb-8">
           <h1 className="text-xl font-bold">주요 뉴스</h1>
-          <p className="mt-1 text-sm text-zinc-500">최근 {RECENT_HOURS}시간 동안 들어온 경제 기사</p>
+          <p className="mt-1 text-sm text-zinc-500">
+            최근 {TOP_NEWS_HOURS}시간 동안 여러 언론사가 함께 다룬 순 · 구글 급상승 검색어에 오른 기사는 위로
+          </p>
           <Suspense fallback={<ListSkeleton rows={6} />}>
             <TopNews />
           </Suspense>

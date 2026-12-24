@@ -71,6 +71,23 @@ export const FEEDS: FeedConfig[] = [
   // ── 세계일보 (RSS 목록: https://www.segye.com/rssInfo) ─────
   { id: "segye-economy", source: "세계일보", label: "경제", url: "https://www.segye.com/Articles/RSSList/segye_economy.xml", enabled: false, section: "경제" },
   { id: "segye-international", source: "세계일보", label: "국제", url: "https://www.segye.com/Articles/RSSList/segye_international.xml", enabled: true, section: "세계" },
+
+  // ── 주요 뉴스 "보도 수" 계산용 경제지·종합지 경제면 (2026-12 확인) ─────
+  // 같은 사건을 몇 곳이 다뤘는지 세려고 여러 곳을 받음. 섹션 페이지에도 함께 나옴
+  { id: "hk-economy", source: "한국경제", label: "경제", url: "https://www.hankyung.com/feed/economy", enabled: true, section: "경제" },
+  { id: "hk-finance", source: "한국경제", label: "증권", url: "https://www.hankyung.com/feed/finance", enabled: true, section: "증권" },
+  { id: "hk-realestate", source: "한국경제", label: "부동산", url: "https://www.hankyung.com/feed/realestate", enabled: true, section: "부동산" },
+  { id: "hk-it", source: "한국경제", label: "IT", url: "https://www.hankyung.com/feed/it", enabled: true, section: "테크" },
+  { id: "yna-economy", source: "연합뉴스", label: "경제", url: "https://www.yna.co.kr/rss/economy.xml", enabled: true, section: "경제" },
+  { id: "yna-market", source: "연합뉴스", label: "마켓", url: "https://www.yna.co.kr/rss/market.xml", enabled: true, section: "증권" },
+  { id: "chosun-economy", source: "조선일보", label: "경제", url: "https://www.chosun.com/arc/outboundfeeds/rss/category/economy/?outputType=xml", enabled: true, section: "경제" },
+  { id: "donga-economy", source: "동아일보", label: "경제", url: "https://rss.donga.com/economy.xml", enabled: true, section: "경제" },
+  { id: "khan-economy", source: "경향신문", label: "경제", url: "https://www.khan.co.kr/rss/rssdata/economy_news.xml", enabled: true, section: "경제" },
+  { id: "newsis-economy", source: "뉴시스", label: "경제", url: "https://www.newsis.com/RSS/economy.xml", enabled: true, section: "경제" },
+  { id: "edaily-economy", source: "이데일리", label: "경제", url: "http://rss.edaily.co.kr/economy_news.xml", enabled: true, section: "경제" },
+  { id: "edaily-stock", source: "이데일리", label: "증권", url: "http://rss.edaily.co.kr/stock_news.xml", enabled: true, section: "증권" },
+  { id: "sedaily-economy", source: "서울경제", label: "경제", url: "https://www.sedaily.com/rss/economy", enabled: true, section: "경제" },
+  { id: "fnnews-economy", source: "파이낸셜뉴스", label: "경제", url: "https://www.fnnews.com/rss/r20/fn_realnews_economy.xml", enabled: true, section: "경제" },
 ];
 
 /** 피드 요청 시 보내는 User-Agent. 기본 curl/node UA는 일부 언론사(매일경제)에서 403 차단됨. */

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cleanSummary, timeAgo } from "@/lib/format";
 import type { ArticleCardData } from "@/lib/queries";
 
@@ -6,9 +7,13 @@ type Props = {
   /** 섹션 이름 배지 표시 (여러 섹션이 섞인 목록에서) */
   showSection?: boolean;
   compact?: boolean;
+  /** 언론사 이름 앞에 붙일 배지 (주요 뉴스의 보도 수 등) */
+  badges?: ReactNode;
+  /** 카드 맨 아래 (다른 보도 목록 등) */
+  children?: ReactNode;
 };
 
-export function ArticleCard({ article, showSection = false, compact = false }: Props) {
+export function ArticleCard({ article, showSection = false, compact = false, badges, children }: Props) {
   const summary = article.aiSummary ?? cleanSummary(article.rssSummary);
   return (
     <article className="group py-4">
@@ -30,7 +35,8 @@ export function ArticleCard({ article, showSection = false, compact = false }: P
           </p>
         )}
       </a>
-      <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
+        {badges}
         {showSection && article.section && (
           <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
             {article.section}
@@ -48,6 +54,7 @@ export function ArticleCard({ article, showSection = false, compact = false }: P
           원문 ↗
         </a>
       </div>
+      {children}
     </article>
   );
 }

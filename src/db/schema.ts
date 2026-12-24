@@ -199,3 +199,17 @@ export const marketSync = sqliteTable("market_sync", {
   syncedAt: integer("synced_at", { mode: "timestamp_ms" }).notNull(),
   error: text("error"),
 });
+
+/** 구글 트렌드 한국 급상승 검색어 (공식 RSS). 주요 뉴스 순위에 가산점용 */
+export const trendKeywords = sqliteTable(
+  "trend_keywords",
+  {
+    keyword: text("keyword").notNull(),
+    /** "5000+" → 5000 */
+    traffic: integer("traffic").notNull().default(0),
+    /** 급상승이 시작된 시각 (RSS pubDate) */
+    startedAt: integer("started_at", { mode: "timestamp_ms" }).notNull(),
+    fetchedAt: integer("fetched_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.keyword, t.startedAt] })],
+);

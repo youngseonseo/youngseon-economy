@@ -64,6 +64,13 @@
       "when": 1798122574485,
       "tag": "0008_market",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798123446295,
+      "tag": "0009_trend_keywords",
+      "breakpoints": true
     }
   ]
 }

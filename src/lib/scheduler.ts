@@ -7,6 +7,7 @@ import { syncSeoulDistricts } from "./district";
 import { fillMissingHouseholds } from "./households";
 import { hasEcosKey, hasFredKey, marketStale, syncMarket } from "./market";
 import { updateRegionStats } from "./region-stats";
+import { syncTrends } from "./trends";
 import { syncMyRegions } from "./trades";
 
 /** 매시 정각 (한국 시간) */
@@ -107,6 +108,12 @@ export async function runPipeline(trigger: CollectTrigger) {
       `[scheduler] ${trigger} 수집 완료: 받은 ${s.itemsSeen}건, 신규 ${s.itemsNew}건` +
         (failed.length ? `, 실패 피드 ${failed.map((f) => f.feedId).join(", ")}` : ""),
     );
+    // 주요 뉴스 가산점용 급상승 검색어 (실패해도 뉴스 수집엔 영향 없음)
+    try {
+      console.log(`[scheduler] 급상승 검색어 ${await syncTrends()}개`);
+    } catch (e) {
+      console.warn("[scheduler] 급상승 검색어 실패:", e instanceof Error ? e.message : e);
+    }
 
     if (process.env.AI_ENABLED !== "1") return;
     try {
