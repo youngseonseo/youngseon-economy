@@ -105,7 +105,14 @@ export function PriceChart({
   const xTicks: number[] = [];
   for (let yr = startYear; yr <= endYear; yr += yearEvery) xTicks.push(yr);
 
-  const line = quarters.map((q, i) => `${i ? "L" : "M"}${x(q.time).toFixed(1)},${y(q.price).toFixed(1)}`).join("");
+  // 거래가 없는 분기가 끼면(약 반년 이상 공백) 선을 끊어서 없는 추세를 그리지 않음
+  const GAP_MS = 200 * 86400_000;
+  const line = quarters
+    .map((q, i) => {
+      const move = i === 0 || q.time - quarters[i - 1].time > GAP_MS;
+      return `${move ? "M" : "L"}${x(q.time).toFixed(1)},${y(q.price).toFixed(1)}`;
+    })
+    .join("");
   const hovered = hover !== null ? points[hover] : null;
 
   function onMove(e: React.PointerEvent<SVGRectElement>) {
@@ -218,7 +225,7 @@ export function PriceChart({
             </p>
           </div>
         ) : null}
-        <p className="text-xs text-zinc-500">점: 거래 1건 · 선: 분기별 중간값 (해제된 거래 제외)</p>
+        <p className="text-xs text-zinc-500">점: 거래 1건 · 선: 분기별 중간값, 거래 없는 기간은 끊김 (해제된 거래 제외)</p>
       </div>
 
       <table className="mt-4 w-full text-sm">
