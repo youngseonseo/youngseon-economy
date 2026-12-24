@@ -1,5 +1,6 @@
 import { GROUP_LABELS, HIDDEN_INDICATORS, type IndicatorGroup } from "@/config/indicators";
 import type { IndicatorView, Signal, SignalLevel } from "@/lib/market";
+import type { MarketSummary } from "@/lib/market-summary";
 import { formatChange, formatValue } from "./format";
 import { Sparkline } from "./Sparkline";
 
@@ -56,7 +57,34 @@ function Tile({ v }: { v: IndicatorView & { value: number; date: string } }) {
   );
 }
 
-export function MarketBoard({ views, signals }: { views: IndicatorView[]; signals: Signal[] }) {
+/** 지금 상황 쉬운 말 요약 */
+function SummaryBox({ summary }: { summary: MarketSummary }) {
+  return (
+    <div className="rounded-lg bg-zinc-50 px-3.5 py-3 dark:bg-zinc-900">
+      <h3 className="text-xs font-bold text-zinc-500">지금 상황 한눈에</h3>
+      <p className="mt-1 text-sm leading-relaxed font-medium">{summary.headline}</p>
+      <dl className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-zinc-700 dark:text-zinc-300">
+        {summary.lines.map((l) => (
+          <div key={l.topic} className="flex gap-2">
+            <dt className="w-14 shrink-0 font-bold text-zinc-900 dark:text-zinc-100">{l.topic}</dt>
+            <dd>{l.text}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-[11px] text-zinc-400">아래 지표 값으로 자동 작성한 설명이며 투자 조언이 아닙니다.</p>
+    </div>
+  );
+}
+
+export function MarketBoard({
+  views,
+  signals,
+  summary,
+}: {
+  views: IndicatorView[];
+  signals: Signal[];
+  summary: MarketSummary | null;
+}) {
   const visible = views.filter((v) => !HIDDEN_INDICATORS.has(v.id));
   const missing = [...new Set(visible.filter((v) => v.missingKey).map((v) => v.missingKey!))];
   const counts = { warn: 0, watch: 0, ok: 0 };
@@ -64,6 +92,7 @@ export function MarketBoard({ views, signals }: { views: IndicatorView[]; signal
 
   return (
     <div className="space-y-4">
+      {summary && <SummaryBox summary={summary} />}
       {missing.length > 0 && (
         <p className="rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-xs text-zinc-500 dark:border-zinc-700">
           {missing.map((m) => (m === "ECOS" ? "한국 지표(ECOS_API_KEY)" : "해외 지표(FRED_API_KEY)")).join(", ")}는 .env 에 인증키를 넣으면

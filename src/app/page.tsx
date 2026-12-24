@@ -37,8 +37,8 @@ async function SeoulDistricts() {
 
 /** 주가지수·돈의 흐름·경기 위축 신호 */
 async function Market() {
-  const { views, signals } = await getMarket();
-  return <MarketBoard views={views} signals={signals} />;
+  const { views, signals, summary } = await getMarket();
+  return <MarketBoard views={views} signals={signals} summary={summary} />;
 }
 
 /** 최근 6시간 주요 뉴스 (경제와 무관한 기사 제외) */

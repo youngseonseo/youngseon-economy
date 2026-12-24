@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { getDb, schema } from "../db";
 import { kstToday, type RegionBasis } from "./liquidity";
 import { computeSignals, getMarketViews } from "./market";
+import { summarizeMarket } from "./market-summary";
 import { areaKey } from "./price";
 import { regionBasis } from "./region-stats";
 import { complexTrades, HISTORY_MONTHS, isSyncing, monthsLoaded } from "./trades";
@@ -74,5 +75,6 @@ export async function getKeyStatus() {
 export async function getMarket() {
   await connection();
   const views = getMarketViews(kstToday());
-  return { views, signals: computeSignals(views) };
+  const signals = computeSignals(views);
+  return { views, signals, summary: summarizeMarket(views, signals) };
 }
