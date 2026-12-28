@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Gasoek_One } from "next/font/google";
 import "./globals.css";
 
@@ -14,6 +14,17 @@ const logoFont = Gasoek_One({
 export const metadata: Metadata = {
   title: "영선경제",
   description: "국내 경제 뉴스를 섹션별로 모아 보는 개인용 뉴스 리더",
+  // 아이폰 "홈 화면에 추가" 후 앱처럼 전체 화면으로 열리게
+  appleWebApp: { title: "영선경제", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
+};
+
+// 휴대폰 상단 상태바 색을 화면 배경(라이트/다크)과 맞춤
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
