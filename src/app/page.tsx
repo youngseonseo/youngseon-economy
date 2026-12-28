@@ -44,37 +44,60 @@ async function TopNews() {
     return <p className="py-8 text-sm text-zinc-500">최근 {TOP_NEWS_HOURS}시간 동안 새 기사가 없습니다.</p>;
   }
   return (
-    <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+    <ol className="mt-4 space-y-3">
       {clusters.map((c) => (
-        <TopNewsItem key={c.lead.id} cluster={c} />
+        <li key={c.lead.id}>
+          <TopNewsItem cluster={c} />
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }
+
+/** 섹션 사이 띠 (네이버처럼 화면 끝까지 이어지는 회색 띠로 구역을 나눔) */
+function SectionBand() {
+  return <div aria-hidden className="h-2 bg-zinc-100 dark:bg-zinc-900" />;
+}
+
+/** 섹션 제목: 왼쪽 빨간 막대 (로고의 빨간 점과 같은 색) */
+function SectionTitle({ id, as: Tag = "h2", children }: { id?: string; as?: "h1" | "h2"; children: React.ReactNode }) {
+  return (
+    <Tag id={id} className="flex items-center gap-2 text-xl font-bold">
+      <span aria-hidden className="h-5 w-1 rounded-full bg-[#E24B4A]" />
+      {children}
+    </Tag>
+  );
+}
+
+const sectionBox = "mx-auto w-full max-w-3xl px-4";
 
 export default function Home() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16">
-        <section aria-labelledby="seoul-districts" className="pt-6">
-          <h2 id="seoul-districts" className="mb-3 text-xl font-bold">
-            서울 구별 아파트값
-          </h2>
+      <main className="flex-1 pb-16">
+        <section aria-labelledby="seoul-districts" className={`${sectionBox} pt-6 pb-10`}>
+          <div className="mb-3">
+            <SectionTitle id="seoul-districts">서울 구별 아파트값</SectionTitle>
+          </div>
           <Suspense fallback={<div className="h-48 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900" />}>
             <SeoulDistricts />
           </Suspense>
         </section>
-        <section aria-labelledby="market" className="pt-12">
-          <h2 id="market" className="mb-3 text-xl font-bold">
-            시장 지표
-          </h2>
+        <SectionBand />
+        <section aria-labelledby="market" className={`${sectionBox} pt-8 pb-10`}>
+          <div className="mb-3">
+            <SectionTitle id="market">시장 지표</SectionTitle>
+          </div>
           <Suspense fallback={<div className="h-48 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900" />}>
             <Market />
           </Suspense>
         </section>
-        <section className="pt-12 pb-8">
-          <h1 className="text-xl font-bold">주요 뉴스</h1>
+        <SectionBand />
+        <section aria-labelledby="top-news" className={`${sectionBox} pt-8 pb-8`}>
+          <SectionTitle id="top-news" as="h1">
+            주요 뉴스
+          </SectionTitle>
           <p className="mt-1 text-sm text-zinc-500">
             최근 {TOP_NEWS_HOURS}시간 동안 여러 언론사가 함께 다룬 순 · 구글 급상승 검색어에 오른 기사는 위로
           </p>
