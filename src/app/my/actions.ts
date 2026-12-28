@@ -53,10 +53,12 @@ const cleanUrl = (v: FormDataEntryValue | null): string | null => {
   }
 };
 
-export async function addComplexAction(form: FormData) {
+export type AddResult = { ok: boolean; aptName?: string; existed?: boolean };
+
+export async function addComplexAction(form: FormData): Promise<AddResult> {
   const lawdCd = String(form.get("lawdCd") ?? "");
   const aptName = String(form.get("aptName") ?? "").trim();
-  if (!isRegionCode(lawdCd) || !aptName) return;
+  if (!isRegionCode(lawdCd) || !aptName) return { ok: false };
   const aptSeq = String(form.get("aptSeq") ?? "") || null;
   const umdName = String(form.get("umdName") ?? "");
   const jibun = String(form.get("jibun") ?? "");
@@ -79,6 +81,7 @@ export async function addComplexAction(form: FormData) {
   });
   revalidatePath("/");
   refresh();
+  return { ok: true, aptName, existed: Boolean(exists) };
 }
 
 export async function removeComplexAction(form: FormData) {

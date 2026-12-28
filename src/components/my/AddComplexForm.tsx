@@ -1,7 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { addComplexAction, searchAction, type SearchState } from "@/app/my/actions";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import {
+  addComplexAction,
+  searchAction,
+  type SearchState,
+} from "@/app/my/actions";
 import { REGIONS } from "@/config/regions";
 
 const input =
@@ -11,9 +15,52 @@ const button =
 
 /** 지역 고르고 단지 이름 검색 → 후보에서 골라 MY에 추가 */
 export function AddComplexForm({ disabled }: { disabled?: boolean }) {
-  const [state, search, searching] = useActionState<SearchState, FormData>(searchAction, {});
+  const [state, search, searching] = useActionState<SearchState, FormData>(
+    searchAction,
+    {},
+  );
   const [region, setRegion] = useState(state.lawdCd ?? "11680");
   const custom = !REGIONS.some((r) => r.code === region);
+  const [adding, startAdding] = useTransition();
+  const [addingKey, setAddingKey] = useState<string | null>(null);
+  const [added, setAdded] = useState<Set<string>>(new Set());
+  const [toast, setToast] = useState<{
+    text: string;
+    error?: boolean;
+    n: number;
+  } | null>(null);
+
+  // 알림은 3초 뒤 사라짐
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  function add(key: string, form: FormData) {
+    setAddingKey(key);
+    startAdding(async () => {
+      try {
+        const r = await addComplexAction(form);
+        if (!r.ok) throw new Error();
+        setAdded((s) => new Set(s).add(key));
+        setToast({
+          text: r.existed
+            ? `${r.aptName}은(는) 이미 MY에 있는 단지입니다`
+            : `${r.aptName} 추가됨 · 10년치 실거래가를 받는 중`,
+          n: Date.now(),
+        });
+      } catch {
+        setToast({
+          text: "추가하지 못했습니다. 다시 시도해 주세요.",
+          error: true,
+          n: Date.now(),
+        });
+      } finally {
+        setAddingKey(null);
+      }
+    });
+  }
 
   return (
     <div className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
@@ -23,7 +70,9 @@ export function AddComplexForm({ disabled }: { disabled?: boolean }) {
           aria-label="지역"
           className={input}
           value={custom ? "custom" : region}
-          onChange={(e) => setRegion(e.target.value === "custom" ? "" : e.target.value)}
+          onChange={(e) =>
+            setRegion(e.target.value === "custom" ? "" : e.target.value)
+          }
         >
           {REGIONS.map((r) => (
             <option key={r.code} value={r.code}>
@@ -56,36 +105,77 @@ export function AddComplexForm({ disabled }: { disabled?: boolean }) {
         </button>
       </form>
       {searching ? (
-        <p className="mt-2 text-xs text-zinc-500">처음 검색하는 지역이면 최근 1년 실거래가를 받아오느라 10초쯤 걸립니다.</p>
+        <p className="mt-2 text-xs text-zinc-500">
+          처음 검색하는 지역이면 최근 1년 실거래가를 받아오느라 10초쯤 걸립니다.
+        </p>
       ) : null}
-      {state.loadedNote ? <p className="mt-2 text-xs text-zinc-500">{state.loadedNote}</p> : null}
-      {state.error ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{state.error}</p> : null}
+      {state.loadedNote ? (
+        <p className="mt-2 text-xs text-zinc-500">{state.loadedNote}</p>
+      ) : null}
+      {state.error ? (
+        <p className="mt-2 text-sm text-red-600 dark:text-red-400">
+          {state.error}
+        </p>
+      ) : null}
 
       {state.candidates?.length ? (
         <ul className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
-          {state.candidates.map((c) => (
-            <li key={`${c.aptSeq}|${c.aptName}|${c.umdName}|${c.jibun}`} className="flex items-center justify-between gap-3 py-2">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{c.aptName}</p>
-                <p className="text-xs text-zinc-500">
-                  {c.umdName} {c.jibun}
-                  {c.buildYear ? ` · ${c.buildYear}년 준공` : ""} · 받아 둔 거래 {c.deals}건 · 최근 {c.lastDeal}
-                </p>
-              </div>
-              <form action={addComplexAction}>
-                <input type="hidden" name="lawdCd" value={state.lawdCd} />
-                <input type="hidden" name="aptSeq" value={c.aptSeq ?? ""} />
-                <input type="hidden" name="aptName" value={c.aptName} />
-                <input type="hidden" name="umdName" value={c.umdName} />
-                <input type="hidden" name="jibun" value={c.jibun} />
-                <button className="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900">
-                  추가
-                </button>
-              </form>
-            </li>
-          ))}
+          {state.candidates.map((c) => {
+            const key = `${c.aptSeq}|${c.aptName}|${c.umdName}|${c.jibun}`;
+            const done = added.has(key);
+            const busy = adding && addingKey === key;
+            return (
+              <li
+                key={key}
+                className="flex items-center justify-between gap-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{c.aptName}</p>
+                  <p className="text-xs text-zinc-500">
+                    {c.umdName} {c.jibun}
+                    {c.buildYear ? ` · ${c.buildYear}년 준공` : ""} · 받아 둔
+                    거래 {c.deals}건 · 최근 {c.lastDeal}
+                  </p>
+                </div>
+                <form action={(fd) => add(key, fd)}>
+                  <input type="hidden" name="lawdCd" value={state.lawdCd} />
+                  <input type="hidden" name="aptSeq" value={c.aptSeq ?? ""} />
+                  <input type="hidden" name="aptName" value={c.aptName} />
+                  <input type="hidden" name="umdName" value={c.umdName} />
+                  <input type="hidden" name="jibun" value={c.jibun} />
+                  <button
+                    disabled={busy || done}
+                    className="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                  >
+                    {busy ? "추가 중…" : done ? "추가됨 ✓" : "추가"}
+                  </button>
+                </form>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
+
+      {/* 추가 결과 알림 (화면 아래 가운데, 3초 뒤 사라짐) */}
+      <div
+        aria-live="polite"
+        role="status"
+        className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 pb-[env(safe-area-inset-bottom)]"
+      >
+        {toast ? (
+          <p
+            key={toast.n}
+            className={`rounded-full px-4 py-2.5 text-sm font-medium shadow-lg ${
+              toast.error
+                ? "bg-red-600 text-white"
+                : "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+            }`}
+          >
+            {toast.error ? "" : "✓ "}
+            {toast.text}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
