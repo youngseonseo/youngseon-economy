@@ -1,5 +1,6 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "../db";
+import { hangulMatchScore } from "./hangul-match";
 import { fetchMonth, MolitError, type MolitTrade } from "./molit";
 
 /** 처음 등록할 때 받아올 기간 */
@@ -151,7 +152,11 @@ export type ComplexCandidate = {
   lastDeal: string;
 };
 
-/** 받아 둔 거래 데이터에서 단지 이름 검색 */
+/**
+ * 받아 둔 거래 데이터에서 단지 이름 검색.
+ * 입력 중인 글자("녹버" → 녹번)와 초성("ㄹㅁㅇ" → 래미안)으로도 찾음 (hangul-match).
+ * 여러 단어면 모두 맞아야 함. 정확히 맞을수록, 거래가 많을수록 위로.
+ */
 export function searchComplexes(lawdCd: string, query: string, limit = 20): ComplexCandidate[] {
   const words = query.split(/\s+/).filter(Boolean);
   const rows = getDb()
@@ -165,17 +170,19 @@ export function searchComplexes(lawdCd: string, query: string, limit = 20): Comp
       lastDeal: sql<string>`max(${schema.aptTrades.dealDate})`,
     })
     .from(schema.aptTrades)
-    .where(
-      and(
-        eq(schema.aptTrades.lawdCd, lawdCd),
-        ...words.map((w) => sql`replace(${schema.aptTrades.aptName}, ' ', '') like ${`%${w}%`}`),
-      ),
-    )
+    .where(eq(schema.aptTrades.lawdCd, lawdCd))
     .groupBy(schema.aptTrades.aptSeq, schema.aptTrades.aptName, schema.aptTrades.umdName, schema.aptTrades.jibun)
-    .orderBy(desc(sql`count(*)`))
-    .limit(limit)
     .all();
-  return rows;
+  if (!words.length) return rows.sort((a, b) => b.deals - a.deals).slice(0, limit);
+  return rows
+    .map((r) => {
+      const scores = words.map((w) => hangulMatchScore(r.aptName, w));
+      return { r, score: scores.includes(0) ? 0 : Math.min(...scores) };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || b.r.deals - a.r.deals)
+    .slice(0, limit)
+    .map((x) => x.r);
 }
 
 /** 한 단지의 거래 전부 (해제 거래 포함, 오래된 순) */

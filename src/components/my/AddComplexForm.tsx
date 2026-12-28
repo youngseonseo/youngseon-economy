@@ -1,6 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useState,
+  useTransition,
+} from "react";
 import {
   addComplexAction,
   searchAction,
@@ -21,6 +27,33 @@ export function AddComplexForm({ disabled }: { disabled?: boolean }) {
   );
   const [region, setRegion] = useState(state.lawdCd ?? "11680");
   const custom = !REGIONS.some((r) => r.code === region);
+  const [query, setQuery] = useState("");
+  const typed = query.trim();
+  // 지금 보이는 결과가 지금 입력·지역에 대한 것인지 (아니면 흐리게)
+  const fresh = state.query === typed && state.lawdCd === region;
+  const [slow, setSlow] = useState(false);
+
+  // 네이버 검색창처럼 입력하는 동안 자동 검색 (입력이 0.25초 멈추면)
+  useEffect(() => {
+    if (disabled || !typed || !/^\d{5}$/.test(region)) return;
+    const t = setTimeout(() => {
+      const fd = new FormData();
+      fd.set("lawdCd", region);
+      fd.set("query", typed);
+      startTransition(() => search(fd));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [typed, region, disabled, search]);
+
+  // 처음 검색하는 지역은 실거래가를 받느라 오래 걸리므로, 1초 넘으면 안내
+  useEffect(() => {
+    if (!searching) return;
+    const t = setTimeout(() => setSlow(true), 1000);
+    return () => {
+      clearTimeout(t);
+      setSlow(false);
+    };
+  }, [searching]);
   const [adding, startAdding] = useTransition();
   const [addingKey, setAddingKey] = useState<string | null>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
@@ -97,29 +130,35 @@ export function AddComplexForm({ disabled }: { disabled?: boolean }) {
           name="query"
           aria-label="단지 이름"
           className={`${input} min-w-0 flex-1`}
-          placeholder="단지 이름 (예: 래미안, 은마)"
-          defaultValue={state.query}
+          placeholder="단지 이름 (예: 래미안, 은마, ㄹㅁㅇ)"
+          autoComplete="off"
+          enterKeyHint="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
         />
         <button className={button} disabled={disabled || searching}>
           {searching ? "검색 중…" : "검색"}
         </button>
       </form>
-      {searching ? (
+      {searching && slow ? (
         <p className="mt-2 text-xs text-zinc-500">
           처음 검색하는 지역이면 최근 1년 실거래가를 받아오느라 10초쯤 걸립니다.
         </p>
       ) : null}
-      {state.loadedNote ? (
+      {typed && fresh && state.loadedNote ? (
         <p className="mt-2 text-xs text-zinc-500">{state.loadedNote}</p>
       ) : null}
-      {state.error ? (
+      {state.error && (fresh || !state.query) && !searching ? (
         <p className="mt-2 text-sm text-red-600 dark:text-red-400">
           {state.error}
         </p>
       ) : null}
 
-      {state.candidates?.length ? (
-        <ul className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+      {typed && state.candidates?.length ? (
+        <ul
+          aria-busy={!fresh}
+          className={`mt-3 divide-y divide-zinc-100 transition-opacity dark:divide-zinc-800 ${fresh ? "" : "opacity-50"}`}
+        >
           {state.candidates.map((c) => {
             const key = `${c.aptSeq}|${c.aptName}|${c.umdName}|${c.jibun}`;
             const done = added.has(key);
